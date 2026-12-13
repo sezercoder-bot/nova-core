@@ -1,0 +1,4 @@
+kernel
+kernel.exe
+*.sqlite*
+__pycache__/
