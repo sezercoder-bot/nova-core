@@ -16,3 +16,11 @@ python3 nova.py history
 `stats` counts words and bytes. `compact` collapses whitespace. Successful results including compacted text are kept in `nova.sqlite` in the current directory. Use `--db PATH` for a separate session. History displays the newest ten tasks.
 
 Yeni bir modül için çekirdeğin işlev tablosuna bir işleyici ve Python komut seçeneklerine aynı adı ekle. Örnek metinleri kendi bilgisayarında çalıştır.
+
+## Testler / Tests
+
+Önce çekirdeği derle. / Compile the kernel first.
+
+```sh
+python3 -m unittest -v
+```
