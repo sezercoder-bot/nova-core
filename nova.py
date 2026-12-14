@@ -21,19 +21,33 @@ def run(command, text):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("stats", "compact", "history"))
+    parser.add_argument("command", choices=("stats", "compact", "frequent", "history"))
     parser.add_argument("text", nargs="?")
     parser.add_argument("--db", type=Path, default=Path("nova.sqlite"))
+    parser.add_argument("--private", action="store_true", help="Skip history storage")
+    parser.add_argument("--find", help="Literal substring of stored results")
+    parser.add_argument("--limit", type=int, default=None, help="History rows (1-100)")
     args = parser.parse_args()
+    if args.command != "history" and (args.find is not None or args.limit is not None):
+        parser.error("--find and --limit require history")
+    if args.command == "history" and args.private:
+        parser.error("Private mode cannot read history")
+    if args.limit is not None and not 1 <= args.limit <= 100:
+        parser.error("--limit must be between 1 and 100")
     if (args.command == "history") != (args.text is None):
-        parser.error("stats and compact require text, history takes none")
+        parser.error("Text modules require text, history takes none")
     try:
         if args.command != "history":
             output = run(args.command, args.text)
+            if args.private:
+                print(output)
+                return
         with sqlite3.connect(args.db) as db:
             db.execute("CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, module TEXT, result TEXT)")
             if args.command == "history":
-                for row in db.execute("SELECT id,module,result FROM tasks ORDER BY id DESC LIMIT 10"):
+                query = ("SELECT id,module,result FROM tasks WHERE instr(result, ?) > 0 "
+                         "ORDER BY id DESC LIMIT ?")
+                for row in db.execute(query, (args.find or "", args.limit or 10)):
                     print(*row)
             else:
                 db.execute("INSERT INTO tasks(module,result) VALUES (?,?)", (args.command, output))

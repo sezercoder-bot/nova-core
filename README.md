@@ -24,3 +24,15 @@ Yeni bir modül için çekirdeğin işlev tablosuna bir işleyici ve Python komu
 ```sh
 python3 -m unittest -v
 ```
+
+## Metin sıklığı ve geçmiş / Frequency and history
+
+~~~sh
+python3 nova.py frequent "motor sensör motor hız sensör motor"
+python3 nova.py history --find motor --limit 5
+python3 nova.py compact "local    draft" --private
+~~~
+
+Sıklık modülü boşluklarla ayrılmış sözcükleri sayar. Özel mod NOVA geçmişine yazmaz. Komut satırı girdileri kabuk geçmişinde kalabilir.
+
+The C++ module returns the top five exact tokens. Ties use byte order. Punctuation and case are preserved. History searches literal result text with a limit of 1–100. Private mode skips SQLite entirely. Shell history and process arguments can still contain your text.
