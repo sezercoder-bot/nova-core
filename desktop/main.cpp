@@ -1,5 +1,6 @@
 #include "../modules.h"
 #include "assistant.h"
+#include "review.h"
 #include "ui.h"
 #include <QCheckBox>
 #include <QClipboard>
@@ -193,7 +194,19 @@ public:
     auto root = new QVBoxLayout(this);
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(18);
-    auto head = ui::header("NOVA", "Metin atölyesi · 1.1", "N");
+    auto head = ui::header("NOVA", "Metin atölyesi · 1.2", "N");
+    auto review = ui::button("Kanıt özeti");
+    head->addWidget(review);
+    connect(review, &QPushButton::clicked, this, [this] {
+      const auto file = QFileDialog::getOpenFileName(this, "Kanıt bağlamı aç", {}, "JSON (*.json)");
+      if (file.isEmpty())
+        return;
+      try {
+        reviewEvidence(evidence::load(file), this);
+      } catch (const std::invalid_argument &) {
+        status->setText("Kanıt okunamadı. JSON biçimini, kimlikleri ve 1 MiB sınırını kontrol et.");
+      }
+    });
     auto assistant = ui::button("Yerel Ollama");
     head->addWidget(assistant);
     connect(assistant, &QPushButton::clicked, this, [this] {
@@ -395,14 +408,49 @@ public:
   }
 };
 int main(int argc, char **argv) {
+  if (argc == 2 && std::string_view(argv[1]) == "--review-json") {
+    try {
+      QFile input;
+      evidence::require(input.open(stdin, QIODevice::ReadOnly));
+      std::cout << evidence::summarize(input.read(evidence::maxInput + 1)).toStdString()
+                << std::endl;
+      return 0;
+    } catch (const std::invalid_argument &) {
+      std::cerr << "Invalid evidence context" << std::endl;
+      return 1;
+    }
+  }
   QApplication app(argc, argv);
   app.setApplicationName("nova-core");
   app.setDesktopFileName("nova-desktop");
   ui::theme(app);
-  app.setApplicationVersion("1.1.0");
+  app.setApplicationVersion("1.2.0");
   if (app.arguments().contains("--version")) {
-    std::cout << "NOVA Core 1.1.0\n";
+    std::cout << "NOVA Core 1.2.0\n";
     return 0;
+  }
+  if (app.arguments().value(1) == "--review-stdin" ||
+      app.arguments().value(1) == "--test-review") {
+    try {
+      QFile input;
+      evidence::require(input.open(stdin, QIODevice::ReadOnly));
+      const auto summary = evidence::summarize(input.read(evidence::maxInput + 1));
+      const auto snapshot = app.arguments().value(1) == "--test-review"
+                                ? app.arguments().value(2) : QString();
+      if (app.arguments().value(1) == "--test-review" && snapshot.isEmpty())
+        return 2;
+      reviewEvidence(summary, nullptr, snapshot);
+      return 0;
+    } catch (const std::invalid_argument &) {
+      std::cerr << "Invalid evidence context" << std::endl;
+      return 1;
+    }
+  }
+  if (app.arguments().value(1) == "--test-ollama-summary") {
+    // Fixed synthetic input only. Normal evidence review never auto-sends.
+    Assistant dialog(evidence::prompt("Örnek rapor · Olay 6"));
+    dialog.show();
+    return dialog.fixtureTest() ? 0 : 1;
   }
   if (app.arguments().value(1) == "--test-ollama") {
     Assistant dialog("örnek soru");

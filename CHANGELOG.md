@@ -1,3 +1,9 @@
+# NOVA Core 1.2.0 · 2026-12-14
+
+**Kanıt özeti** ile ayıklanmış JSON kayıtlarını aç. Uygulama sabit alanları ve kayıt kimliklerini denetler, tekrarlanan kayıtları tek kez gösterir. Bu pencere metin geçmişine yazmaz. İstersen **Yerel modelle incele** ile istemi gözden geçirip kendin gönderebilirsin.
+
+The C++ reader accepts bounded version 1 evidence contexts. The summary includes fixed labels and counters. Integrity checks cannot establish authorship. Use `make test deb` and run `python3 desktop/test_ollama.py` with port 11434 free to exercise both synthetic request types.
+
 # NOVA Core 1.1.0 · 2026-12-14
 
 **Sözcük çiftleri** düğmesi yan yana geçen en sık beş çifti gösterir. Masaüstü ve komut satırı aynı C++ modül listesini kullanır. Yerel model silindiğinde listeyi yenilemek için **Modelleri bul** düğmesine bas. Uygulama bağlantı, zaman aşımı ve bozuk yanıt hatalarını ayrı gösterir.

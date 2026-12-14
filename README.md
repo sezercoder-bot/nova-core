@@ -1,6 +1,6 @@
 # NOVA Core
 
-**[v1.1.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
+**[v1.2.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
 
 **Yerel Ollama** penceresinden model seç, metni kontrol et ve gönder. Open the optional Ollama dialog to choose a model and send a prompt.
 
@@ -27,7 +27,7 @@ Menü kısayoluyla kurmak istersen aşağıdaki komutları depo kökünde çalı
 
 ~~~sh
 make deb
-sudo apt install ./dist/nova-desktop_1.1.0_$(dpkg --print-architecture).deb
+sudo apt install ./dist/nova-desktop_1.2.0_$(dpkg --print-architecture).deb
 ~~~
 
 ## Komut satırı / CLI
@@ -82,3 +82,14 @@ python3 -m unittest test_ask
 Listede görünen kurulu etiketi kullan. Bu komut yalnızca standart girdiyi okur, yanıtı terminale yazar ve NOVA geçmişine kaydetmez. Masaüstü uygulaması bağımsız çalışır.
 
 The optional CLI calls 127.0.0.1:11434 directly with no redirects. It filters tags marked remote or cloud, never pulls models and never runs output. Verify your own Ollama runtime and model before entering sensitive data. The 120-second socket timeout applies per operation. Tests simulate the service.
+
+## Kanıt özeti / Evidence review
+
+**Kanıt özeti** ile sürüm 1 biçimindeki ayıklanmış bağlam dosyasını aç. Ham olay kayıtları bu ekran için uygun değildir. Kimlikler ve alanlar doğrulanır. Özet geçmişe yazılmaz. **Yerel modelle incele** düğmesi düzenlenebilir bir istem açar. Modeli kontrol edip **Gönder** düğmesine basana kadar istem aktarılmaz.
+
+~~~sh
+build/nova-desktop --review-json < context.json
+build/nova-desktop --review-stdin < context.json
+~~~
+
+The first command prints a Turkish summary without loading the GUI or a model. The second opens the review window. Both accept a UTF-8 JSON object with `schema_version` 1, `tool` set to `ai-context`, `trust` set to `untrusted_evidence`, and 1–100 reports up to 1 MiB in total. Each report carries a SHA-256 evidence ID over compact sorted JSON without the ID. Field order within each findings array matters. The reader accepts only known schemas, fixed labels, supported statuses and bounded counters. See `test_evidence.py` for a synthetic example. A valid hash cannot prove the data is authentic. The optional prompt includes summary text only and is limited to 16 KiB.

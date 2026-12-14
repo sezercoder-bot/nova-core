@@ -22,7 +22,12 @@ class Fixture(BaseHTTPRequestHandler):
         assert self.path == "/api/generate"
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         assert request["model"] == "fixture:1"
-        assert request["prompt"] == "örnek soru"
+        if self.server.summary:
+            assert request["prompt"].endswith("Örnek rapor · Olay 6")
+            assert "güvenilmeyen" in request["prompt"]
+        else:
+            assert request["prompt"] == "örnek soru"
+        assert request["options"]["num_predict"] == 512
         self.reply({"done": True, "response": "örnek yanıt"})
 
 
@@ -32,7 +37,9 @@ if __name__ == "__main__":
         server.timeout = 5
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            subprocess.run([binary, "--test-ollama"], check=True, timeout=15,
-                           env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+            for mode in ("--test-ollama", "--test-ollama-summary"):
+                server.summary = mode.endswith("-summary")
+                subprocess.run([binary, mode], check=True, timeout=15,
+                               env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
         finally:
             server.shutdown()
