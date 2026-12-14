@@ -40,10 +40,19 @@ class Assistant final : public QDialog {
     if (task == Cancelled || task == Expired)
       status->setText(task == Cancelled ? "İstek iptal edildi."
                                         : "Zaman sınırı aşıldı.");
-    else if (client.exitStatus() != QProcess::NormalExit ||
-             client.exitCode() != 0)
-      status->setText(
-          "Ollama yanıt vermedi. Yerel hizmeti ve model etiketini kontrol et.");
+    else if (client.exitStatus() != QProcess::NormalExit)
+      status->setText("Yerel istemci beklenmedik şekilde kapandı.");
+    else if (client.exitCode() == 3) {
+      models.clear();
+      status->setText("Seçili model artık kullanılamıyor. Listeyi yenile.");
+    } else if (client.exitCode() == 4)
+      status->setText("Yerel istek zaman aşımına uğradı.");
+    else if (client.exitCode() == 5)
+      status->setText("Ollama hizmetine ulaşılamadı. Yerel hizmeti kontrol et.");
+    else if (client.exitCode() == 6)
+      status->setText("İstek veya yerel yanıt geçersiz. Metni ve modeli kontrol et.");
+    else if (client.exitCode() != 0)
+      status->setText("Yerel istemci çalıştırılamadı.");
     else if (task == Listing) {
       models.addItems(text.split('\n', Qt::SkipEmptyParts));
       if (models.count()) models.setCurrentIndex(0);

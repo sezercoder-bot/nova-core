@@ -27,3 +27,19 @@ class NovaTests(unittest.TestCase):
                 subprocess.check_output([*cli, "compact", text])
             history = subprocess.check_output([*cli, "history"], text=True)
             self.assertEqual(history.splitlines(), ["2 compact second", "1 compact first"])
+
+    def test_registry_and_pairs(self):
+        from nova import modules
+        self.assertEqual(set(modules()), {"stats", "compact", "frequent", "bigrams"})
+        self.assertEqual(run("bigrams", "çay demle çay demle"), "çay demle (2) | demle çay (1)")
+        self.assertEqual(run("bigrams", "a a a"), "a a (2)")
+        with self.assertRaises(ValueError):
+            run("bigrams", "solo")
+        with self.assertRaises(ValueError):
+            run("stats\tother", "test")
+
+    def test_kernel_recovers_after_oversize(self):
+        from nova import BINARY
+        reply = subprocess.check_output([str(BINARY)], input=(
+            b"compact\t" + b"x" * 50000 + b"\nstats\tok\n"))
+        self.assertEqual(reply.splitlines(), [b"ERR\tInvalid request", b"OK\t1 words, 2 UTF-8 bytes"])

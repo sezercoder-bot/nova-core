@@ -1,6 +1,6 @@
 # NOVA Core
 
-**[v1.0.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
+**[v1.1.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
 
 **Yerel Ollama** penceresinden model seç, metni kontrol et ve gönder. Open the optional Ollama dialog to choose a model and send a prompt.
 
@@ -27,17 +27,19 @@ Menü kısayoluyla kurmak istersen aşağıdaki komutları depo kökünde çalı
 
 ~~~sh
 make deb
-sudo apt install ./dist/nova-desktop_1.0.0_$(dpkg --print-architecture).deb
+sudo apt install ./dist/nova-desktop_1.1.0_$(dpkg --print-architecture).deb
 ~~~
 
 ## Komut satırı / CLI
 
-C++17 görev çekirdeği ve Python 3.10+ istemcisi. Üç deterministik metin modülüyle istek yönlendirmeyi ve kalıcı görev geçmişini örnekler.
+C++17 görev çekirdeği ve Python 3.10+ istemcisi. Dört deterministik metin modülüyle istek yönlendirmeyi ve kalıcı görev geçmişini örnekler.
 
 A local task runner for experimenting with a future assistant architecture. The Python client sends a module name, tab and one line to a fixed C++ handler registry. The response starts with OK or ERR. This version uses deterministic functions.
 
 ```sh
 g++ -std=c++17 -O2 kernel.cpp -o kernel
+./kernel --modules
+python3 nova.py bigrams "motor hız motor hız" --private
 python3 nova.py stats "Merhaba dünya"
 python3 nova.py compact "one    two   three"
 python3 nova.py history
@@ -45,7 +47,9 @@ python3 nova.py history
 
 `stats` counts words and bytes. `compact` collapses whitespace. Successful results including compacted text are kept in `nova.sqlite` in the current directory. Use `--db PATH` for a separate session. History displays the newest ten tasks.
 
-Yeni bir modül için çekirdeğin işlev tablosuna bir işleyici ve Python komut seçeneklerine aynı adı ekle. Örnek metinleri kendi bilgisayarında çalıştır.
+Yeni modülü `modules.h` içindeki `nova::modules` tablosuna ekle. Komut satırı seçenekleri derlenmiş çekirdekten okunur. Masaüstünde **Sözcük çiftleri** art arda gelen ikilileri sayar. Örnekte `motor hız` iki kez geçer.
+
+The GUI and kernel use one module table. The Python client discovers it with `--modules`. The `bigrams` command ranks overlapping whitespace-separated pairs, with bytewise tie breaking. Rebuild both binaries after changing the table. The helper excludes ambiguous local and remote tags and accepts up to 512 model entries.
 
 ## Testler / Tests
 

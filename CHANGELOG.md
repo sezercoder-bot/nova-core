@@ -1,3 +1,9 @@
+# NOVA Core 1.1.0 · 2026-12-14
+
+**Sözcük çiftleri** düğmesi yan yana geçen en sık beş çifti gösterir. Masaüstü ve komut satırı aynı C++ modül listesini kullanır. Yerel model silindiğinde listeyi yenilemek için **Modelleri bul** düğmesine bas. Uygulama bağlantı, zaman aşımı ve bozuk yanıt hatalarını ayrı gösterir.
+
+The native kernel bounds each request and recovers after oversized input. Run `./kernel --modules` for the installed command names after building. Use `make test` and `make deb`. Ollama integration tests use synthetic responses.
+
 # NOVA Core 1.0.0 · 2026-12-14
 
 ## İlk sürüm

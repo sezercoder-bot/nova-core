@@ -6,6 +6,10 @@ import re
 import sys
 
 
+class ModelUnavailable(ValueError):
+    """The selected tag is absent from the current local list."""
+
+
 def request(path, payload=None):
     client = http.client.HTTPConnection("127.0.0.1", 11434, timeout=120)
     try:
@@ -29,27 +33,35 @@ def models():
     tags = request("/api/tags").get("models")
     if not isinstance(tags, list):
         raise ValueError("Expected a list of installed models")
+    if len(tags) > 512:
+        raise ValueError("Too many model entries")
     names = set()
+    excluded = set()
     for entry in tags:
         name = entry.get("name") if isinstance(entry, dict) else None
-        if not isinstance(name, str) or not re.fullmatch(r"[\w./:-]+", name):
+        if not isinstance(name, str) or not re.fullmatch(r"[\w][\w./:-]{0,255}", name):
             raise ValueError("Invalid tag")
-        if not entry.get("remote_host") and not entry.get("remote_model") and "cloud" not in name.lower():
+        if entry.get("remote_host") or entry.get("remote_model") or "cloud" in name.lower():
+            excluded.add(name)
+        else:
             names.add(name)
-    return sorted(names)
+    return sorted(names - excluded)
 
 
 def ask(model, prompt, budget=256):
     if not prompt.strip() or len(prompt.encode()) > 16384 or not 1 <= budget <= 1024:
         raise ValueError("Use a nonempty prompt up to 16 KiB and 1–1024 tokens")
     if model not in models():
-        raise ValueError("Pick an installed tag from --list")
+        raise ModelUnavailable("Pick an installed tag from --list")
     result = request("/api/generate", {"model": model, "prompt": prompt, "stream": False,
                                       "options": {"num_predict": budget, "temperature": 0}})
     text = result.get("response")
     if result.get("done") is not True or not isinstance(text, str) or not text.strip():
         raise ValueError("Empty or incomplete answer")
-    return "".join(c for c in text if c.isprintable() or c in "\n\t")
+    cleaned = "".join(c for c in text if c.isprintable() or c in "\n\t")
+    if not cleaned.strip():
+        raise ValueError("No printable content")
+    return cleaned
 
 
 if __name__ == "__main__":
@@ -64,5 +76,11 @@ if __name__ == "__main__":
             print(*models(), sep="\n")
         else:
             print(ask(args.model, sys.stdin.read(16385), args.tokens))
-    except (OSError, ValueError, http.client.HTTPException) as error:
-        parser.error(str(error))
+    except ModelUnavailable:
+        parser.exit(3, "Local model unavailable\n")
+    except TimeoutError:
+        parser.exit(4, "Local request timed out\n")
+    except (OSError, http.client.HTTPException):
+        parser.exit(5, "Cannot reach local service\n")
+    except (ValueError, RecursionError):
+        parser.exit(6, "Invalid input or local response\n")

@@ -1,27 +1,48 @@
 """Route a local text task to the C++ core and remember successful results."""
 import argparse
 import os
+import re
 from pathlib import Path
 import sqlite3
 import subprocess
 
 
+BINARY = Path(__file__).resolve().with_name("kernel.exe" if os.name == "nt" else "kernel")
+
+
+def modules():
+    response = subprocess.run([str(BINARY), "--modules"], capture_output=True,
+                              encoding="utf-8", timeout=5, check=True)
+    names = response.stdout.splitlines()
+    if (not names or len(names) != len(set(names)) or "history" in names
+            or not all(re.fullmatch("[a-z][a-z0-9-]{0,31}", name) for name in names)):
+        raise ValueError("Invalid kernel module list")
+    return names
+
+
 def run(command, text):
-    if not text or "\n" in text or "\r" in text or len(text.encode()) > 16384:
+    if not re.fullmatch("[a-z][a-z0-9-]{0,31}", command):
+        raise ValueError("Invalid command")
+    if not text.strip() or "\x00" in text or "\n" in text or "\r" in text or len(text.encode()) > 16384:
         raise ValueError("Use one line of text up to 16 KiB")
-    binary = "kernel.exe" if os.name == "nt" else "kernel"
-    response = subprocess.run([str(Path(__file__).resolve().with_name(binary))],
+    response = subprocess.run([str(BINARY)],
                               input=command + "\t" + text + "\n", encoding="utf-8",
                               timeout=5, capture_output=True, check=True)
     status, separator, value = response.stdout.rstrip("\n").partition("\t")
-    if status != "OK" or not separator:
+    if status == "ERR" and value == "Expected at least two words":
+        raise ValueError(value)
+    if status != "OK" or not separator or "\n" in value or not value:
         raise ValueError("Invalid kernel reply")
     return value
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("stats", "compact", "frequent", "history"))
+    try:
+        choices = [*modules(), "history"] if BINARY.is_file() else None
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        parser.error(str(error))
+    parser.add_argument("command", choices=choices)
     parser.add_argument("text", nargs="?")
     parser.add_argument("--db", type=Path, default=Path("nova.sqlite"))
     parser.add_argument("--private", action="store_true", help="Skip history storage")

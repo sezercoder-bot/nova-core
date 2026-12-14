@@ -155,16 +155,23 @@ class Studio : public QWidget {
   void run(QString key) {
     const auto text = editor.toPlainText();
     const std::string bytes = text.toStdString();
-    if (text.trimmed().isEmpty() || bytes.size() > 16384) {
+    if (text.trimmed().isEmpty() || bytes.size() > nova::maxTextBytes) {
       showResult("");
       status->setText("1–16.384 bayt aralığında dolu bir metin girin.");
       return;
     }
-    auto value = QString::fromStdString(key == "stats"     ? stats(bytes)
-                                        : key == "compact" ? compact(bytes)
-                                                           : frequent(bytes));
-    if (key == "stats")
-      value.replace(" words, ", " sözcük, ").replace(" bytes", " bayt");
+    const auto *module = nova::find(key.toStdString());
+    if (!module) {
+      showResult("");
+      status->setText("Bilinmeyen işlem.");
+      return;
+    }
+    const auto value = QString::fromStdString(module->localized(bytes));
+    if (value.isEmpty()) {
+      showResult("");
+      status->setText("Bu işlem için en az iki sözcük girin.");
+      return;
+    }
     showResult(value);
     if (!history) {
       status->setText("Özel oturum  ·  Geçmişe yazılmadı.");
@@ -186,7 +193,7 @@ public:
     auto root = new QVBoxLayout(this);
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(18);
-    auto head = ui::header("NOVA", "Metin atölyesi · 1.0", "N");
+    auto head = ui::header("NOVA", "Metin atölyesi · 1.1", "N");
     auto assistant = ui::button("Yerel Ollama");
     head->addWidget(assistant);
     connect(assistant, &QPushButton::clicked, this, [this] {
@@ -218,11 +225,9 @@ public:
     output.setPlaceholderText("Bir işlem seçin.");
     work->addWidget(&editor, 3);
     auto actions = new QHBoxLayout;
-    for (auto key : QStringList{"frequent", "stats", "compact"}) {
-      auto b = ui::button(key == "stats"     ? "İstatistik"
-                          : key == "compact" ? "Boşlukları düzenle"
-                                             : "Sözcük sıklığı",
-                          key == "frequent");
+    for (const auto &module : nova::modules) {
+      const auto key = QString::fromLatin1(module.id);
+      auto b = ui::button(QString::fromUtf8(module.title), key == "frequent");
       actions->addWidget(b);
       connect(b, &QPushButton::clicked, this, [this, key] { run(key); });
     }
@@ -355,6 +360,13 @@ public:
       return false;
     if (!screen.isEmpty() && !grab().save(screen))
       return false;
+    editor.setPlainText("çay demle çay demle");
+    run("bigrams");
+    if (output.toPlainText() != "çay demle (2) | demle çay (1)" || QFileInfo::exists(path))
+      return false;
+    run("stats");
+    if (!output.toPlainText().startsWith("4 sözcük, "))
+      return false;
     remember.setChecked(true);
     editor.setPlainText("iki\n çay");
     run("compact");
@@ -387,9 +399,9 @@ int main(int argc, char **argv) {
   app.setApplicationName("nova-core");
   app.setDesktopFileName("nova-desktop");
   ui::theme(app);
-  app.setApplicationVersion("1.0.0");
+  app.setApplicationVersion("1.1.0");
   if (app.arguments().contains("--version")) {
-    std::cout << "NOVA Core 1.0.0\n";
+    std::cout << "NOVA Core 1.1.0\n";
     return 0;
   }
   if (app.arguments().value(1) == "--test-ollama") {
