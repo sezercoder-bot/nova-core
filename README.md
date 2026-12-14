@@ -62,3 +62,15 @@ python3 nova.py compact "local    draft" --private
 Sıklık modülü boşluklarla ayrılmış sözcükleri sayar. Özel mod NOVA geçmişine yazmaz. Komut satırı girdileri kabuk geçmişinde kalabilir.
 
 The C++ module returns the top five exact tokens. Ties use byte order. Punctuation and case are preserved. History searches literal result text with a limit of 1–100. Private mode skips SQLite entirely. Shell history and process arguments can still contain your text.
+
+## İsteğe bağlı Ollama / Ask from stdin
+
+~~~sh
+python3 ask.py --list
+echo 'Bir C++ vektörünü iki cümleyle açıkla.' | python3 ask.py --model qwen2.5-coder:7b --tokens 128
+python3 -m unittest test_ask
+~~~
+
+Listede görünen kurulu etiketi kullan. Bu komut yalnızca standart girdiyi okur, yanıtı terminale yazar ve NOVA geçmişine kaydetmez. Masaüstü uygulaması bağımsız çalışır.
+
+The optional CLI calls 127.0.0.1:11434 directly with no redirects. It filters tags marked remote or cloud, never pulls models and never runs output. Verify your own Ollama runtime and model before entering sensitive data. The 120-second socket timeout applies per operation. Tests simulate the service.
