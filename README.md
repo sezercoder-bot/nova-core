@@ -1,6 +1,6 @@
 # NOVA Core
 
-**[v1.2.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
+**[v1.3.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
 
 **Yerel Ollama** penceresinden model seç, metni kontrol et ve gönder. Open the optional Ollama dialog to choose a model and send a prompt.
 
@@ -27,7 +27,7 @@ Menü kısayoluyla kurmak istersen aşağıdaki komutları depo kökünde çalı
 
 ~~~sh
 make deb
-sudo apt install ./dist/nova-desktop_1.2.0_$(dpkg --print-architecture).deb
+sudo apt install ./dist/nova-desktop_1.3.0_$(dpkg --print-architecture).deb
 ~~~
 
 ## Komut satırı / CLI
@@ -93,3 +93,13 @@ build/nova-desktop --review-stdin < context.json
 ~~~
 
 The first command prints a Turkish summary without loading the GUI or a model. The second opens the review window. Both accept a UTF-8 JSON object with `schema_version` 1, `tool` set to `ai-context`, `trust` set to `untrusted_evidence`, and 1–100 reports up to 1 MiB in total. Each report carries a SHA-256 evidence ID over compact sorted JSON without the ID. Field order within each findings array matters. The reader accepts only known schemas, fixed labels, supported statuses and bounded counters. See `test_evidence.py` for a synthetic example. A valid hash cannot prove the data is authentic. The optional prompt includes summary text only and is limited to 16 KiB.
+
+## Kanıt karşılaştırma / Evidence comparison
+
+**Kanıt özeti** ile güncel TULPAR bağlamını aç. **Öncekiyle kıyasla** ile eski bağlamı seç. **Farklar** sekmesi eklenen ve kaybolan analizleri, kaynak özeti değişimlerini ve sayaç farklarını gösterir. Yerel model için yalnızca açık sekmedeki metin hazırlanır.
+
+Use two exported `ai-context` files in chronological order. Both inputs pass the same structure and digest checks. Identical records count once. Changed groups with multiple possible matches are marked ambiguous. Compare inputs from equivalent sources and time windows. The CLI needs no model.
+
+```sh
+nova-desktop --compare-contexts previous.json current.json
+```

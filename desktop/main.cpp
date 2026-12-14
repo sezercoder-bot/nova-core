@@ -194,7 +194,7 @@ public:
     auto root = new QVBoxLayout(this);
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(18);
-    auto head = ui::header("NOVA", "Metin atölyesi · 1.2", "N");
+    auto head = ui::header("NOVA", "Metin atölyesi · 1.3", "N");
     auto review = ui::button("Kanıt özeti");
     head->addWidget(review);
     connect(review, &QPushButton::clicked, this, [this] {
@@ -408,11 +408,22 @@ public:
   }
 };
 int main(int argc, char **argv) {
+  if (argc == 4 && std::string_view(argv[1]) == "--compare-contexts") {
+    try {
+      const auto previous = evidence::load(QString::fromLocal8Bit(argv[2]));
+      const auto current = evidence::load(QString::fromLocal8Bit(argv[3]));
+      std::cout << evidence::compare(previous, current).toStdString() << std::endl;
+      return 0;
+    } catch (const std::invalid_argument &) {
+      std::cerr << "Invalid evidence context" << std::endl;
+      return 1;
+    }
+  }
   if (argc == 2 && std::string_view(argv[1]) == "--review-json") {
     try {
       QFile input;
       evidence::require(input.open(stdin, QIODevice::ReadOnly));
-      std::cout << evidence::summarize(input.read(evidence::maxInput + 1)).toStdString()
+      std::cout << evidence::summarize(input.read(evidence::maxInput + 1)).summary.toStdString()
                 << std::endl;
       return 0;
     } catch (const std::invalid_argument &) {
@@ -424,9 +435,9 @@ int main(int argc, char **argv) {
   app.setApplicationName("nova-core");
   app.setDesktopFileName("nova-desktop");
   ui::theme(app);
-  app.setApplicationVersion("1.2.0");
+  app.setApplicationVersion("1.3.0");
   if (app.arguments().contains("--version")) {
-    std::cout << "NOVA Core 1.2.0\n";
+    std::cout << "NOVA Core 1.3.0\n";
     return 0;
   }
   if (app.arguments().value(1) == "--review-stdin" ||

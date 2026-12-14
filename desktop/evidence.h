@@ -120,7 +120,13 @@ inline QString describe(const QJsonObject &report) {
   return schema.title + "\n" + parts.join(" · ");
 }
 
-inline QString summarize(const QByteArray &bytes) {
+struct Review {
+  QString summary;
+  QMap<QString, QMap<QString, QJsonObject>> records;
+};
+
+inline Review summarize(const QByteArray &bytes) {
+  Review review;
   require(!bytes.isEmpty() && bytes.size() <= maxInput);
   const auto root = QJsonDocument::fromJson(bytes).object();
   require(root.size() == 4 && root.value("schema_version").toInt() == 1 &&
@@ -140,14 +146,78 @@ inline QString summarize(const QByteArray &bytes) {
     const auto canonical = QJsonDocument(report).toJson(QJsonDocument::Compact);
     require(QCryptographicHash::hash(canonical, QCryptographicHash::Sha256)
                 .toHex() == id.toLatin1());
-    if (!seen.contains(id))
+    if (!seen.contains(id)) {
       sections << section;
+      review.records[report.value("tool").toString()].insert(id, report);
+    }
     seen.insert(id);
   }
-  return QString("Yerel kanıt özeti · %1 benzersiz analiz · %2 tekrar\n\n")
-             .arg(seen.size())
-             .arg(reports.size() - seen.size()) +
-         sections.join("\n\n");
+  review.summary =
+      QString("Yerel kanıt özeti · %1 benzersiz analiz · %2 tekrar\n\n")
+          .arg(seen.size())
+          .arg(reports.size() - seen.size()) +
+      sections.join("\n\n");
+  return review;
+}
+
+inline QString displayValue(const QJsonObject &field) {
+  if (field.contains("count"))
+    return QString::number(field["count"].toInteger());
+  static const QMap<QString, QString> states{{"missing", "eksik"},
+                                             {"present", "var"},
+                                             {"calculated", "hesaplandı"},
+                                             {"match", "eşleşti"},
+                                             {"mismatch", "uyuşmuyor"}};
+  return states.value(field["status"].toString());
+}
+
+// Compare unique observations only. Never guess which of several reports in
+// one group corresponds to a particular file in a different snapshot.
+inline QString compare(const Review &before, const Review &current) {
+  QStringList output{"Önceki kayıt → Açık kayıt"};
+  for (auto schema = schemas.cbegin(); schema != schemas.cend(); ++schema) {
+    const auto a = before.records.value(schema.key());
+    const auto b = current.records.value(schema.key());
+    if (a.isEmpty() && b.isEmpty())
+      continue;
+    QStringList lines{schema->title};
+    if (a.isEmpty())
+      lines << QString("Yeni · %1 analiz").arg(b.size());
+    else if (b.isEmpty())
+      lines << QString("Açık kayıtta yok · %1 analiz").arg(a.size());
+    else if (a.keys() == b.keys())
+      lines << "Aynı";
+    else if (a.size() != 1 || b.size() != 1)
+      lines << QString("Çoklu kayıt · eşleşme belirsiz (%1 → %2)")
+                   .arg(a.size())
+                   .arg(b.size());
+    else {
+      const auto left = a.first(), right = b.first();
+      if (left["source"] != right["source"])
+        lines << "Kaynak özeti değişti.";
+      const auto oldFields = left["findings"].toArray();
+      const auto newFields = right["findings"].toArray();
+      for (int i = 0; i < oldFields.size(); ++i) {
+        const auto x = oldFields[i].toObject(), y = newFields[i].toObject();
+        if (x == y)
+          continue;
+        auto detail = schema->labels[i] + "   " + displayValue(x) + " → " +
+                      displayValue(y);
+        if (x.contains("count")) {
+          const auto diff = y["count"].toInteger() - x["count"].toInteger();
+          detail += "   (" + QString(diff > 0 ? "+" : "") +
+                    QString::number(diff) + ")";
+        }
+        if (x["expected_sha256"] != y["expected_sha256"])
+          detail += " · referans değişti";
+        lines << detail;
+      }
+      if (lines.size() == 2 && oldFields == newFields)
+        lines << "Ölçümler aynı.";
+    }
+    output << lines.join("\n");
+  }
+  return output.join("\n\n");
 }
 
 inline QString prompt(const QString &summary) {
@@ -160,7 +230,7 @@ inline QString prompt(const QString &summary) {
          summary;
 }
 
-inline QString load(const QString &path) {
+inline Review load(const QString &path) {
   QFile file(path);
   require(QFileInfo(path).isFile() && file.open(QIODevice::ReadOnly));
   const auto bytes = file.read(maxInput + 1);

@@ -1,3 +1,13 @@
+# NOVA Core 1.3.0 · 2026-12-14
+
+**Kanıt özeti** ile güncel TULPAR bağlamını aç. **Öncekiyle kıyasla** ile eski bağlamı seç. **Farklar** sekmesi eklenen ve kaybolan analizleri, kaynak özeti değişimlerini ve sayaç farklarını gösterir. Yerel model için yalnızca açık sekmedeki metin hazırlanır.
+
+Use two exported `ai-context` files in chronological order. Both inputs pass the same structure and digest checks. Identical records count once. Changed groups with multiple possible matches are marked ambiguous. Compare inputs from equivalent sources and time windows. The CLI needs no model.
+
+```sh
+nova-desktop --compare-contexts previous.json current.json
+```
+
 # NOVA Core 1.2.0 · 2026-12-14
 
 **Kanıt özeti** ile ayıklanmış JSON kayıtlarını aç. Uygulama sabit alanları ve kayıt kimliklerini denetler, tekrarlanan kayıtları tek kez gösterir. Bu pencere metin geçmişine yazmaz. İstersen **Yerel modelle incele** ile istemi gözden geçirip kendin gönderebilirsin.

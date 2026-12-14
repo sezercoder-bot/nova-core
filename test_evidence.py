@@ -84,3 +84,37 @@ class ReviewTests(unittest.TestCase):
         item['findings'][0]['status'] = 'match'
         fingerprint(item)
         self.review(data)
+
+    def compare(self, a, b, valid=True):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as folder:
+            files = [Path(folder) / name for name in ('old.json', 'new.json')]
+            for path, doc in zip(files, (a, b)):
+                path.write_text(json.dumps(doc))
+            proc = subprocess.run([BINARY, '--compare-contexts', *files],
+                                  capture_output=True, timeout=5)
+            self.assertEqual(proc.returncode, 0 if valid else 1)
+            if not valid:
+                self.assertFalse(proc.stdout)
+            return proc.stdout.decode()
+
+    def test_delta_and_reject_tampering(self):
+        old, new = context(), context()
+        new['reports'][0]['findings'][0]['count'] = 12
+        self.compare(old, new, valid=False)
+        fingerprint(new['reports'][0])
+        result = self.compare(old, new)
+        self.assertIn('6 → 12   (+6)', result)
+        self.assertNotIn('a' * 64, result)
+        self.assertIn('12 → 6   (-6)', self.compare(new, old))
+
+    def test_delta_does_not_invent_pairs(self):
+        a, b = context(), context()
+        b['reports'] *= 2
+        self.assertIn('Aynı', self.compare(a, b))
+        extra = context()['reports'][0]
+        extra['source']['sha256'] = 'b' * 64
+        fingerprint(extra)
+        b['reports'].append(extra)
+        self.assertIn('eşleşme belirsiz', self.compare(a, b))
+        self.assertIn('Kaynak özeti değişti', self.compare(a, dict(b, reports=[extra])))
