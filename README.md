@@ -2,7 +2,33 @@
 
 [MIT License](LICENSE) · Türkçe / English
 
-C++17 görev çekirdeği ve Python 3.10+ istemcisi. İlk sürüm iki deterministik metin modülüyle istek yönlendirmeyi ve kalıcı görev geçmişini örnekler.
+## Masaüstü / Qt 6 desktop
+
+Çok satırlı metin girerek en sık geçen beş sözcüğü canlı grafikte izle. İstatistikleri çıkar, boşlukları düzenle, sonucu kopyala veya TXT olarak kaydet. Sınır UTF-8 olarak 16 KiB. İşlemler yerel C++ işlevleriyle yürütülür ve dil modeli gerektirmez.
+
+The Turkish desktop shares the C++ modules with the CLI. History starts off. If enabled, SQLite stores results, which can include your entire compacted text. The list shows the 50 newest matches. Disabling history keeps existing records. **Tümünü sil** asks for confirmation before deleting all desktop records, including those outside the filter. The editor, clipboard and exported files remain separate.
+
+Masaüstü geçmişi varsayılan olarak kapalıdır. Açarsan sonuçlar genellikle `~/.local/share/nova-core/nova.sqlite` dosyasında tutulur. Komut satırının veritabanı ayrıdır.
+
+### Debian 13 · Derleme ve kurulum / Build and install
+
+~~~sh
+sudo apt install build-essential pkg-config qt6-base-dev python3 libsqlite3-dev
+make
+make test
+build/nova-desktop
+~~~
+
+Menü kısayoluyla kurmak istersen aşağıdaki komutları depo kökünde çalıştır. / Optional native package with an application menu entry, built from the repository root.
+
+~~~sh
+make deb
+sudo apt install ./dist/nova-desktop_0.1.0_$(dpkg --print-architecture).deb
+~~~
+
+## Komut satırı / CLI
+
+C++17 görev çekirdeği ve Python 3.10+ istemcisi. Üç deterministik metin modülüyle istek yönlendirmeyi ve kalıcı görev geçmişini örnekler.
 
 A local task runner for experimenting with a future assistant architecture. The Python client sends a module name, tab and one line to a fixed C++ handler registry. The response starts with OK or ERR. This version uses deterministic functions.
 

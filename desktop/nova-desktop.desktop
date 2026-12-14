@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Core
+Comment=Analyze text and review local task history
+Exec=nova-desktop
+Icon=nova-desktop
+Terminal=false
+Categories=Utility;

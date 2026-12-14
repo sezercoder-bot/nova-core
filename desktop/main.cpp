@@ -1,0 +1,393 @@
+#include "../modules.h"
+#include "ui.h"
+#include <QCheckBox>
+#include <QClipboard>
+#include <QDir>
+#include <QFileDialog>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QShortcut>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QVBoxLayout>
+#include <iostream>
+#include <memory>
+#include <sqlite3.h>
+#include <stdexcept>
+
+class History {
+  sqlite3 *db = nullptr;
+  using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
+  void check(int code) {
+    if (code != SQLITE_OK)
+      throw std::runtime_error("Database unavailable");
+  }
+  Statement prepare(const char *sql) {
+    sqlite3_stmt *raw = nullptr;
+    check(sqlite3_prepare_v2(db, sql, -1, &raw, nullptr));
+    return Statement(raw, sqlite3_finalize);
+  }
+  void bind(sqlite3_stmt *statement, int index, const QString &value) {
+    auto bytes = value.toUtf8();
+    check(sqlite3_bind_text(statement, index, bytes.constData(), bytes.size(),
+                            SQLITE_TRANSIENT));
+  }
+
+public:
+  explicit History(const QString &path) {
+    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
+      throw std::runtime_error("Cannot create folder");
+    try {
+      check(sqlite3_open_v2(path.toUtf8().constData(), &db,
+                            SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,
+                            nullptr));
+      check(
+          sqlite3_exec(db,
+                       "PRAGMA trusted_schema=OFF; CREATE TABLE IF NOT EXISTS "
+                       "tasks (id INTEGER PRIMARY KEY,module TEXT,result TEXT)",
+                       nullptr, nullptr, nullptr));
+    } catch (...) {
+      sqlite3_close(db);
+      throw;
+    }
+  }
+  ~History() { sqlite3_close(db); }
+  History(const History &) = delete;
+  History &operator=(const History &) = delete;
+  void clear() {
+    check(sqlite3_exec(db, "DELETE FROM tasks", nullptr, nullptr, nullptr));
+  }
+  void save(const QString &module, const QString &result) {
+    auto statement = prepare("INSERT INTO tasks(module,result) VALUES (?,?)");
+    bind(statement.get(), 1, module);
+    bind(statement.get(), 2, result);
+    if (sqlite3_step(statement.get()) != SQLITE_DONE)
+      throw std::runtime_error("Save failed");
+  }
+  QList<QPair<QString, QString>> rows(QString query) {
+    auto stmt = prepare("SELECT module,result FROM tasks WHERE "
+                        "instr(result,?)>0 ORDER BY id DESC LIMIT 50");
+    bind(stmt.get(), 1, query);
+    QList<QPair<QString, QString>> data;
+    int state;
+    while ((state = sqlite3_step(stmt.get())) == SQLITE_ROW) {
+      auto field = [&](int i) {
+        return QString::fromUtf8(
+            reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), i)),
+            sqlite3_column_bytes(stmt.get(), i));
+      };
+      data.append(qMakePair(field(0), field(1)));
+    }
+    if (state != SQLITE_DONE)
+      throw std::runtime_error("Read failed");
+    return data;
+  }
+};
+
+class Histogram : public QWidget {
+public:
+  Counts words;
+  Histogram() { setMinimumHeight(165); }
+  void paintEvent(QPaintEvent *) override {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor("#181e28"));
+    p.drawRoundedRect(rect(), 10, 10);
+    p.setPen(QColor("#a7b7cb"));
+    p.drawText(14, 25, "En sık geçen sözcükler");
+    if (words.empty()) {
+      p.drawText(14, 60, "Metin bekleniyor…");
+      return;
+    }
+    int i = 0;
+    for (const auto &entry : words) {
+      int y = 38 + i * (height() - 44) / 5;
+      p.setPen(QColor("#eef3f9"));
+      p.drawText(14, y + 13,
+                 p.fontMetrics().elidedText(QString::fromStdString(entry.first),
+                                            Qt::ElideRight, width() / 3 - 16));
+      p.drawText(width() - 49, y + 13,
+                 QString::number(qulonglong(entry.second)));
+      p.setPen(Qt::NoPen);
+      p.setBrush(QColor(i ? "#79d4c0" : "#f1c77e"));
+      int w =
+          (width() - width() / 3 - 65) * entry.second / words.front().second;
+      p.drawRoundedRect(width() / 3 + 2, y + 4, std::max(2, w), 9, 4, 4);
+      ++i;
+    }
+  }
+};
+
+class Studio : public QWidget {
+  Histogram histogram;
+  QString path;
+  QPlainTextEdit editor, output;
+  QLineEdit query;
+  QListWidget list;
+  QCheckBox remember{"Sonuçları bu cihazda sakla"};
+  QLabel *meter, *status;
+  std::unique_ptr<History> history;
+  QPushButton *copy, *save;
+  const QString sample = "motor sensör motor hız sensör motor";
+  void refresh() {
+    list.clear();
+    if (!history)
+      return;
+    try {
+      for (auto entry : history->rows(query.text())) {
+        auto item = new QListWidgetItem(
+            entry.first + "\n" + entry.second.simplified().left(46), &list);
+        item->setData(Qt::UserRole, entry.second);
+      }
+    } catch (const std::exception &) {
+      status->setText("Geçmiş okunamadı.");
+    }
+  }
+  void showResult(QString value) {
+    output.setPlainText(value);
+    copy->setEnabled(!value.isEmpty());
+    save->setEnabled(!value.isEmpty());
+  }
+  void run(QString key) {
+    const auto text = editor.toPlainText();
+    const std::string bytes = text.toStdString();
+    if (text.trimmed().isEmpty() || bytes.size() > 16384) {
+      showResult("");
+      status->setText("1–16.384 bayt aralığında dolu bir metin girin.");
+      return;
+    }
+    auto value = QString::fromStdString(key == "stats"     ? stats(bytes)
+                                        : key == "compact" ? compact(bytes)
+                                                           : frequent(bytes));
+    if (key == "stats")
+      value.replace(" words, ", " sözcük, ").replace(" bytes", " bayt");
+    showResult(value);
+    if (!history) {
+      status->setText("Özel oturum  ·  Geçmişe yazılmadı.");
+      return;
+    }
+    try {
+      history->save(key, value);
+      refresh();
+      status->setText("Sonuç yerel geçmişe kaydedildi.");
+    } catch (const std::exception &) {
+      status->setText("Sonuç hazır. Geçmişe kaydedilemedi.");
+    }
+  }
+
+public:
+  explicit Studio(QString dbPath) : path(std::move(dbPath)) {
+    setWindowTitle("NOVA Core · Metin atölyesi");
+    resize(1000, 645);
+    auto root = new QVBoxLayout(this);
+    root->setContentsMargins(28, 24, 28, 24);
+    root->setSpacing(18);
+    auto head = ui::header("NOVA", "Metin atölyesi", "N");
+    head->addWidget(&remember);
+    root->addLayout(head);
+    auto columns = new QHBoxLayout;
+    columns->setSpacing(24);
+    root->addLayout(columns, 1);
+    auto work = new QVBoxLayout;
+    work->setSpacing(12);
+    columns->addLayout(work, 2);
+    auto row = new QHBoxLayout;
+    row->addWidget(ui::label("Metin", "font:bold 17px"));
+    row->addStretch();
+    meter = ui::label("", "color:#a8b2c3");
+    row->addWidget(meter);
+    auto demo = ui::button("Örnek");
+    auto clear = ui::button("Temizle");
+    row->addWidget(demo);
+    row->addWidget(clear);
+    work->addLayout(row);
+    editor.setPlaceholderText("Metni buraya yapıştırın…");
+    editor.setAccessibleName("Girdi");
+    output.setReadOnly(true);
+    output.setAccessibleName("Sonuç");
+    output.setPlaceholderText("Bir işlem seçin.");
+    work->addWidget(&editor, 3);
+    auto actions = new QHBoxLayout;
+    for (auto key : QStringList{"frequent", "stats", "compact"}) {
+      auto b = ui::button(key == "stats"     ? "İstatistik"
+                          : key == "compact" ? "Boşlukları düzenle"
+                                             : "Sözcük sıklığı",
+                          key == "frequent");
+      actions->addWidget(b);
+      connect(b, &QPushButton::clicked, this, [this, key] { run(key); });
+    }
+    work->addLayout(actions);
+    auto controls = new QHBoxLayout;
+    controls->addWidget(ui::label("Sonuç", "font:bold 17px"));
+    controls->addStretch();
+    copy = ui::button("Kopyala");
+    save = ui::button("TXT kaydet");
+    controls->addWidget(copy);
+    controls->addWidget(save);
+    work->addLayout(controls);
+    work->addWidget(&output, 2);
+    auto side = new QVBoxLayout;
+    side->setSpacing(12);
+    columns->addLayout(side, 1);
+    side->addWidget(&histogram);
+    auto historyRow = new QHBoxLayout;
+    historyRow->addWidget(ui::label("Yerel geçmiş", "font:bold 17px"));
+    historyRow->addStretch();
+    auto erase = ui::button("Tümünü sil");
+    erase->setEnabled(false);
+    historyRow->addWidget(erase);
+    side->addLayout(historyRow);
+    connect(&remember, &QCheckBox::toggled, erase, &QPushButton::setEnabled);
+    connect(erase, &QPushButton::clicked, this, [this] {
+      if (!history)
+        return;
+      QMessageBox confirm(QMessageBox::Warning, "Yerel geçmişi sil",
+                          "Arama dışında kalanlar dahil tüm masaüstü kayıtları "
+                          "silinecek. Bu işlem geri alınamaz.",
+                          QMessageBox::NoButton, this);
+      auto remove =
+          confirm.addButton("Tümünü sil", QMessageBox::DestructiveRole);
+      auto cancel = confirm.addButton("Vazgeç", QMessageBox::RejectRole);
+      confirm.setDefaultButton(cancel);
+      confirm.exec();
+      if (confirm.clickedButton() != remove)
+        return;
+      try {
+        history->clear();
+        query.clear();
+        list.clear();
+        showResult("");
+        status->setText("Yerel geçmiş silindi. Yeni sonuçlar kaydedilecek.");
+      } catch (const std::exception &) {
+        status->setText("Geçmiş silinemedi.");
+      }
+    });
+    query.setPlaceholderText("Sonuçlarda ara…");
+    query.setClearButtonEnabled(true);
+    query.setEnabled(false);
+    side->addWidget(&query);
+    list.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    side->addWidget(&list, 1);
+    auto help =
+        ui::label("Kayıt isteğe bağlıdır. Etkinleştirince son 50 sonucu "
+                  "görebilirsin. Kapatmak eski kayıtları silmez.",
+                  "color:#a6b2c3");
+    help->setWordWrap(true);
+    side->addWidget(help);
+    status = ui::label("", "color:#7fd9be");
+    root->addWidget(status);
+    connect(&editor, &QPlainTextEdit::textChanged, this, [this] {
+      auto bytes = editor.toPlainText().toUtf8().size();
+      histogram.words = bytes > 16384
+                            ? Counts{}
+                            : topWords(editor.toPlainText().toStdString());
+      histogram.update();
+      meter->setText(QString("%1 / 16.384 bayt").arg(bytes));
+      showResult("");
+      status->setText(bytes > 16384 ? "Metin sınırı aşıldı." : "İşlem seçin.");
+    });
+    connect(clear, &QPushButton::clicked, this, [this] {
+      editor.clear();
+      showResult("");
+      editor.setFocus();
+    });
+    connect(demo, &QPushButton::clicked, this,
+            [this] { editor.setPlainText(sample); });
+    connect(copy, &QPushButton::clicked, this, [this] {
+      QApplication::clipboard()->setText(output.toPlainText());
+      status->setText("Sonuç panoya kopyalandı.");
+    });
+    connect(save, &QPushButton::clicked, this, [this] {
+      auto file = QFileDialog::getSaveFileName(this, "Sonucu kaydet",
+                                               "nova.txt", "Metin (*.txt)");
+      if (!file.isEmpty())
+        status->setText(QFileInfo(file) != QFileInfo(path) &&
+                                ui::write(file, output.toPlainText().toUtf8())
+                            ? "Dosya kaydedildi."
+                            : "Başka bir dosya seçin.");
+    });
+    connect(&remember, &QCheckBox::toggled, this, [this](bool on) {
+      if (on) {
+        try {
+          history = std::make_unique<History>(path);
+        } catch (const std::exception &) {
+          remember.setChecked(false);
+          status->setText("Geçmiş açılamadı. Özel oturum sürüyor.");
+          return;
+        }
+      } else {
+        history.reset();
+      }
+      query.setEnabled(on);
+      query.clear();
+      refresh();
+      status->setText(
+          on ? "Kayıt açık  ·  İşlem sonuçları metnin tamamını içerebilir."
+             : "Özel oturum  ·  Geçmiş kapalı.");
+    });
+    connect(&query, &QLineEdit::textChanged, this, [this] { refresh(); });
+    connect(&list, &QListWidget::itemClicked, this,
+            [this](QListWidgetItem *item) {
+              showResult(item->data(Qt::UserRole).toString());
+              status->setText("Geçmişten seçilen sonuç.");
+            });
+    editor.setPlainText(sample);
+    run("frequent");
+  }
+  bool test(QString screen) {
+    QApplication::processEvents();
+    if (histogram.words.size() != 3 || histogram.words.front().second != 3)
+      return false;
+    if (!output.toPlainText().contains("motor (3)") || QFileInfo::exists(path))
+      return false;
+    if (!screen.isEmpty() && !grab().save(screen))
+      return false;
+    remember.setChecked(true);
+    editor.setPlainText("iki\n çay");
+    run("compact");
+    if (output.toPlainText() != "iki çay" || list.count() != 1)
+      return false;
+    query.setText("%");
+    if (list.count() != 0)
+      return false;
+    query.setText("çay");
+    if (list.count() != 1)
+      return false;
+    remember.setChecked(false);
+    editor.setPlainText("secret");
+    run("compact");
+    if (list.count() != 0 || History(path).rows("").size() != 1)
+      return false;
+    remember.setChecked(true);
+    history->clear();
+    refresh();
+    if (list.count() != 0 || !History(path).rows("").isEmpty())
+      return false;
+    remember.setChecked(false);
+    editor.setPlainText(QString(8193, QChar(0x00e7)));
+    run("stats");
+    return output.toPlainText().isEmpty();
+  }
+};
+int main(int argc, char **argv) {
+  QApplication app(argc, argv);
+  app.setApplicationName("nova-core");
+  app.setDesktopFileName("nova-desktop");
+  ui::theme(app);
+  if (app.arguments().value(1) == "--test") {
+    QTemporaryDir tmp;
+    if (!tmp.isValid())
+      return 1;
+    Studio w(tmp.filePath("test.sqlite"));
+    w.show();
+    return w.test(app.arguments().value(2)) ? 0 : 1;
+  }
+  Studio w(
+      QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
+      "/nova.sqlite");
+  w.show();
+  return app.exec();
+}

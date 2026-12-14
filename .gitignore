@@ -2,3 +2,5 @@ kernel
 kernel.exe
 *.sqlite*
 __pycache__/
+/build/
+/dist/
