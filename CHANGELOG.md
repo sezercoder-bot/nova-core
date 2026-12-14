@@ -1,0 +1,14 @@
+# NOVA Core 1.0.0 · 2026-12-14
+
+## İlk sürüm
+
+- C++ metin araçları, canlı sözcük grafiği, TXT kaydı ve isteğe bağlı SQLite geçmişi tek pencerede.
+- **Yerel Ollama** düzenleyicinin içeriğini ayrı bir pencereye kopyalar. **Modelleri bul** yalnızca etiket listesini ister. İstemi gözden geçirip **Gönder** düğmesine bas.
+- İstem en fazla 16 KiB, üretim bütçesi 512 token. **İptal** yerel istemciyi kapatır. Model hizmeti bir süre daha çalışabilir.
+- Ollama yanıtları düz metindir. NOVA bunları çalıştırmaz ve geçmişe kaydetmez. Normal metin işlemleri için açtığın kayıt seçeneği ayrı çalışır.
+
+## Desktop acceptance check
+
+Run `make test` and `make deb` on Debian 13. Text analysis works without Ollama. For model requests the application calls the bundled Python helper on the local machine, using 127.0.0.1 port 11434. It downloads no models. Check the actual runtime configuration before sending sensitive text. The tag filter alone cannot guarantee how a third-party runtime handles data.
+
+For a model-free integration check use `python3 desktop/test_ollama.py` with port 11434 free. The test binds only the loopback interface, serves a synthetic tag and reply, and checks the complete window-to-helper request path. It will fail to bind if Ollama is already running.

@@ -1,4 +1,5 @@
 #include "../modules.h"
+#include "assistant.h"
 #include "ui.h"
 #include <QCheckBox>
 #include <QClipboard>
@@ -185,7 +186,13 @@ public:
     auto root = new QVBoxLayout(this);
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(18);
-    auto head = ui::header("NOVA", "Metin atölyesi", "N");
+    auto head = ui::header("NOVA", "Metin atölyesi · 1.0", "N");
+    auto assistant = ui::button("Yerel Ollama");
+    head->addWidget(assistant);
+    connect(assistant, &QPushButton::clicked, this, [this] {
+      Assistant dialog(editor.toPlainText(), this);
+      dialog.exec();
+    });
     head->addWidget(&remember);
     root->addLayout(head);
     auto columns = new QHBoxLayout;
@@ -304,7 +311,10 @@ public:
       auto file = QFileDialog::getSaveFileName(this, "Sonucu kaydet",
                                                "nova.txt", "Metin (*.txt)");
       if (!file.isEmpty())
-        status->setText(QFileInfo(file) != QFileInfo(path) &&
+        status->setText(QFileInfo(file).absoluteFilePath() !=
+                                    QFileInfo(path).absoluteFilePath() &&
+                                (!QFileInfo::exists(file) ||
+                                 QFileInfo(file) != QFileInfo(path)) &&
                                 ui::write(file, output.toPlainText().toUtf8())
                             ? "Dosya kaydedildi."
                             : "Başka bir dosya seçin.");
@@ -377,6 +387,16 @@ int main(int argc, char **argv) {
   app.setApplicationName("nova-core");
   app.setDesktopFileName("nova-desktop");
   ui::theme(app);
+  app.setApplicationVersion("1.0.0");
+  if (app.arguments().contains("--version")) {
+    std::cout << "NOVA Core 1.0.0\n";
+    return 0;
+  }
+  if (app.arguments().value(1) == "--test-ollama") {
+    Assistant dialog("örnek soru");
+    dialog.show();
+    return dialog.fixtureTest() ? 0 : 1;
+  }
   if (app.arguments().value(1) == "--test") {
     QTemporaryDir tmp;
     if (!tmp.isValid())

@@ -1,5 +1,9 @@
 # NOVA Core
 
+**[v1.0.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
+
+**Yerel Ollama** penceresinden model seç, metni kontrol et ve gönder. Open the optional Ollama dialog to choose a model and send a prompt.
+
 [MIT License](LICENSE) · Türkçe / English
 
 ## Masaüstü / Qt 6 desktop
@@ -23,7 +27,7 @@ Menü kısayoluyla kurmak istersen aşağıdaki komutları depo kökünde çalı
 
 ~~~sh
 make deb
-sudo apt install ./dist/nova-desktop_0.1.0_$(dpkg --print-architecture).deb
+sudo apt install ./dist/nova-desktop_1.0.0_$(dpkg --print-architecture).deb
 ~~~
 
 ## Komut satırı / CLI
