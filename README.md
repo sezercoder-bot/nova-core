@@ -1,6 +1,19 @@
 # NOVA Core
 
-**[v1.3.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
+**[v1.4.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
+
+## Vaka inceleme / Case review
+
+**Kanıt özeti** ekranında JSON bağlamını veya vaka ZIP dosyasını aç. **Öncekiyle kıyasla** her iki biçimi de kabul eder. ZIP içindeki PDF görüntülenmez. Dosyalar diske çıkarılmaz. Yalnızca ayıklanmış özet veya açık farklar sekmesi isteğe bağlı model istemine girer.
+
+The native reader accepts Store or Deflate case archives up to 7 MiB with exactly four members. It checks the three payload hashes against `SHA256SUMS`, cross-checks tool names, sources and findings between `workspace.json` and `context.json`, then checks the evidence IDs. Each JSON is limited to 1 MiB and `report.pdf` to 4 MiB. This detects inconsistencies. It does not establish authorship or verify the PDF's meaning. Raw JSON review still works.
+
+```sh
+nova-desktop --review-file case.zip
+nova-desktop --compare-contexts previous.json case.zip
+```
+
+Builds on Debian 13 need `libzip-dev`. APT installs the runtime dependency with the desktop package.
 
 **Yerel Ollama** penceresinden model seç, metni kontrol et ve gönder. Open the optional Ollama dialog to choose a model and send a prompt.
 
@@ -17,7 +30,7 @@ Masaüstü geçmişi varsayılan olarak kapalıdır. Açarsan sonuçlar genellik
 ### Debian 13 · Derleme ve kurulum / Build and install
 
 ~~~sh
-sudo apt install build-essential pkg-config qt6-base-dev python3 libsqlite3-dev
+sudo apt install build-essential pkg-config qt6-base-dev python3 libsqlite3-dev libzip-dev
 make
 make test
 build/nova-desktop
@@ -27,7 +40,7 @@ Menü kısayoluyla kurmak istersen aşağıdaki komutları depo kökünde çalı
 
 ~~~sh
 make deb
-sudo apt install ./dist/nova-desktop_1.3.0_$(dpkg --print-architecture).deb
+sudo apt install ./dist/nova-desktop_1.4.0_$(dpkg --print-architecture).deb
 ~~~
 
 ## Komut satırı / CLI

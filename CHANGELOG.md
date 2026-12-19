@@ -1,3 +1,16 @@
+# NOVA Core 1.4.0 · 2026-12-19
+
+**Kanıt özeti** ekranında JSON bağlamını veya vaka ZIP dosyasını aç. **Öncekiyle kıyasla** her iki biçimi de kabul eder. ZIP içindeki PDF görüntülenmez. Dosyalar diske çıkarılmaz. Yalnızca ayıklanmış özet veya açık farklar sekmesi isteğe bağlı model istemine girer.
+
+The native reader accepts Store or Deflate case archives up to 7 MiB with exactly four members. It checks the three payload hashes against `SHA256SUMS`, cross-checks tool names, sources and findings between `workspace.json` and `context.json`, then checks the evidence IDs. Each JSON is limited to 1 MiB and `report.pdf` to 4 MiB. This detects inconsistencies. It does not establish authorship or verify the PDF's meaning. Raw JSON review still works.
+
+```sh
+nova-desktop --review-file case.zip
+nova-desktop --compare-contexts previous.json case.zip
+```
+
+Builds on Debian 13 need `libzip-dev`. APT installs the runtime dependency with the desktop package.
+
 # NOVA Core 1.3.0 · 2026-12-14
 
 **Kanıt özeti** ile güncel TULPAR bağlamını aç. **Öncekiyle kıyasla** ile eski bağlamı seç. **Farklar** sekmesi eklenen ve kaybolan analizleri, kaynak özeti değişimlerini ve sayaç farklarını gösterir. Yerel model için yalnızca açık sekmedeki metin hazırlanır.

@@ -16,6 +16,9 @@ inline void reviewEvidence(const evidence::Review &review,
   layout->setContentsMargins(24, 22, 24, 22);
   layout->setSpacing(14);
   layout->addLayout(ui::header("NOVA", "Kanıt özeti", "N"));
+  if (review.fromPackage)
+    layout->addWidget(ui::label("✓  Vaka paketi    ·    3 dosya eşleşti    ·    PDF açılmadı",
+                                "background:#19332f;color:#89e1c5;padding:10px;border-radius:6px"));
   auto note = ui::label(
       "Kayıt özetleri eşleşti. Kaynakların gerçekliği doğrulanmadı. "
       "Aynı analiz yalnızca bir kez gösterilir. Bu ekran geçmişe yazılmaz.",
@@ -66,7 +69,7 @@ inline void reviewEvidence(const evidence::Review &review,
   });
   QObject::connect(compare, &QPushButton::clicked, &dialog, [&] {
     const auto path = QFileDialog::getOpenFileName(
-        &dialog, "Önceki kanıt bağlamı", {}, "JSON (*.json)");
+        &dialog, "Önceki kanıt veya vaka paketi", {}, "Kanıt (*.json *.zip)");
     if (path.isEmpty())
       return;
     tabs->setCurrentIndex(0);

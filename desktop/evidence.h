@@ -1,4 +1,5 @@
 #pragma once
+#include "package_reader.h"
 #include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
@@ -121,6 +122,7 @@ inline QString describe(const QJsonObject &report) {
 }
 
 struct Review {
+  bool fromPackage = false;
   QString summary;
   QMap<QString, QMap<QString, QJsonObject>> records;
 };
@@ -233,8 +235,11 @@ inline QString prompt(const QString &summary) {
 inline Review load(const QString &path) {
   QFile file(path);
   require(QFileInfo(path).isFile() && file.open(QIODevice::ReadOnly));
-  const auto bytes = file.read(maxInput + 1);
+  const bool zipped = path.endsWith(".zip", Qt::CaseInsensitive);
+  const auto bytes = file.read((zipped ? package::maxArchive : maxInput) + 1);
   require(file.error() == QFileDevice::NoError && file.atEnd());
-  return summarize(bytes);
+  auto review = summarize(zipped ? package::context(bytes) : bytes);
+  review.fromPackage = zipped;
+  return review;
 }
 } // namespace evidence

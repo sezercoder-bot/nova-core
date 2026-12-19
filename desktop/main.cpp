@@ -194,17 +194,17 @@ public:
     auto root = new QVBoxLayout(this);
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(18);
-    auto head = ui::header("NOVA", "Metin atölyesi · 1.3", "N");
+    auto head = ui::header("NOVA", "Metin atölyesi · 1.4", "N");
     auto review = ui::button("Kanıt özeti");
     head->addWidget(review);
     connect(review, &QPushButton::clicked, this, [this] {
-      const auto file = QFileDialog::getOpenFileName(this, "Kanıt bağlamı aç", {}, "JSON (*.json)");
+      const auto file = QFileDialog::getOpenFileName(this, "Kanıt veya vaka paketi aç", {}, "Kanıt (*.json *.zip)");
       if (file.isEmpty())
         return;
       try {
         reviewEvidence(evidence::load(file), this);
       } catch (const std::invalid_argument &) {
-        status->setText("Kanıt okunamadı. JSON biçimini, kimlikleri ve 1 MiB sınırını kontrol et.");
+        status->setText("Kanıt okunamadı. JSON kimliklerini veya ZIP içeriklerini ve sağlama toplamlarını kontrol et.");
       }
     });
     auto assistant = ui::button("Yerel Ollama");
@@ -408,6 +408,16 @@ public:
   }
 };
 int main(int argc, char **argv) {
+  if (argc == 3 && std::string_view(argv[1]) == "--review-file") {
+    try {
+      const auto review = evidence::load(QString::fromLocal8Bit(argv[2]));
+      std::cout << review.summary.toStdString() << std::endl;
+      return 0;
+    } catch (const std::invalid_argument &) {
+      std::cerr << "Invalid evidence file" << std::endl;
+      return 1;
+    }
+  }
   if (argc == 4 && std::string_view(argv[1]) == "--compare-contexts") {
     try {
       const auto previous = evidence::load(QString::fromLocal8Bit(argv[2]));
@@ -435,10 +445,20 @@ int main(int argc, char **argv) {
   app.setApplicationName("nova-core");
   app.setDesktopFileName("nova-desktop");
   ui::theme(app);
-  app.setApplicationVersion("1.3.0");
+  app.setApplicationVersion("1.4.0");
   if (app.arguments().contains("--version")) {
-    std::cout << "NOVA Core 1.3.0\n";
+    std::cout << "NOVA Core 1.4.0\n";
     return 0;
+  }
+  if (app.arguments().value(1) == "--test-package" && app.arguments().size() == 4) {
+    try {
+      const auto review = evidence::load(app.arguments().at(2));
+      evidence::require(review.fromPackage && !app.arguments().at(3).isEmpty());
+      reviewEvidence(review, nullptr, app.arguments().at(3));
+      return 0;
+    } catch (const std::invalid_argument &) {
+      return 1;
+    }
   }
   if (app.arguments().value(1) == "--review-stdin" ||
       app.arguments().value(1) == "--test-review") {

@@ -2,7 +2,7 @@
 # Run via make deb on Debian 13 after building native binaries.
 set -euo pipefail
 pkg=nova-desktop
-version=1.3.0
+version=1.4.0
 arch=$(dpkg --print-architecture)
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
@@ -15,7 +15,7 @@ Section: utils
 Priority: optional
 Architecture: $arch
 Maintainer: sezercoder-bot <239643264+sezercoder-bot@users.noreply.github.com>
-Depends: libc6 (>= 2.38), libgcc-s1, libstdc++6 (>= 14), libqt6core6t64 (>= 6.8), libqt6gui6, libqt6widgets6, qt6-qpa-plugins, libsqlite3-0, python3 (>= 3.10)
+Depends: libc6 (>= 2.38), libgcc-s1, libstdc++6 (>= 14), libqt6core6t64 (>= 6.8), libqt6gui6, libqt6widgets6, qt6-qpa-plugins, libsqlite3-0, libzip5, python3 (>= 3.10)
 Recommends: qt6-wayland
 Homepage: https://github.com/sezercoder-bot/nova-core
 Description: Analyze text and review local task history
