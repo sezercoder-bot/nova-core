@@ -1,10 +1,23 @@
 # NOVA Core
 
-**[v1.4.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
+**[v1.5.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
+
+## Kontrol listesi / Review checklist
+
+**Kanıt özeti** ile JSON veya vaka ZIP dosyasını aç. **Kontrol listesi** sekmesinde tamamladığın adımları işaretle. **Markdown kopyala** ile güncel listeyi panoya al. İşaretler yalnızca pencere açıkken korunur.
+
+Liste çevrimdışı oluşturulur. Birden fazla analiz varsa eşleşen analizlerin sayısı gösterilir. Adımlar bir olayın gerçekleştiğini kanıtlamaz. Eşleşme yoksa veri kapsamını kontrol et.
+
+The same reader validates the input before generating a list in the desktop or terminal. Rules use fixed labels and deduplicated reports. They never sum counts across overlapping analyses. The optional model prompt includes only the active tab. Checkmarks copied to the clipboard may remain there after closing the app.
+
+```sh
+nova-desktop --checklist context.json
+nova-desktop --checklist tulpar-vaka.zip > review.md
+```
 
 ## Vaka inceleme / Case review
 
-**Kanıt özeti** ekranında JSON bağlamını veya vaka ZIP dosyasını aç. **Öncekiyle kıyasla** her iki biçimi de kabul eder. ZIP içindeki PDF görüntülenmez. Dosyalar diske çıkarılmaz. Yalnızca ayıklanmış özet veya açık farklar sekmesi isteğe bağlı model istemine girer.
+**Kanıt özeti** ekranında JSON bağlamını veya vaka ZIP dosyasını aç. **Öncekiyle kıyasla** her iki biçimi de kabul eder. ZIP içindeki PDF görüntülenmez. Dosyalar diske çıkarılmaz. İsteğe bağlı model istemine yalnızca açık olan sekmenin metni girer.
 
 The native reader accepts Store or Deflate case archives up to 7 MiB with exactly four members. It checks the three payload hashes against `SHA256SUMS`, cross-checks tool names, sources and findings between `workspace.json` and `context.json`, then checks the evidence IDs. Each JSON is limited to 1 MiB and `report.pdf` to 4 MiB. This detects inconsistencies. It does not establish authorship or verify the PDF's meaning. Raw JSON review still works.
 
@@ -40,7 +53,7 @@ Menü kısayoluyla kurmak istersen aşağıdaki komutları depo kökünde çalı
 
 ~~~sh
 make deb
-sudo apt install ./dist/nova-desktop_1.4.0_$(dpkg --print-architecture).deb
+sudo apt install ./dist/nova-desktop_1.5.0_$(dpkg --print-architecture).deb
 ~~~
 
 ## Komut satırı / CLI
@@ -105,7 +118,7 @@ build/nova-desktop --review-json < context.json
 build/nova-desktop --review-stdin < context.json
 ~~~
 
-The first command prints a Turkish summary without loading the GUI or a model. The second opens the review window. Both accept a UTF-8 JSON object with `schema_version` 1, `tool` set to `ai-context`, `trust` set to `untrusted_evidence`, and 1–100 reports up to 1 MiB in total. Each report carries a SHA-256 evidence ID over compact sorted JSON without the ID. Field order within each findings array matters. The reader accepts only known schemas, fixed labels, supported statuses and bounded counters. See `test_evidence.py` for a synthetic example. A valid hash cannot prove the data is authentic. The optional prompt includes summary text only and is limited to 16 KiB.
+The first command prints a Turkish summary without loading the GUI or a model. The second opens the review window. Both accept a UTF-8 JSON object with `schema_version` 1, `tool` set to `ai-context`, `trust` set to `untrusted_evidence`, and 1–100 reports up to 1 MiB in total. Each report carries a SHA-256 evidence ID over compact sorted JSON without the ID. Field order within each findings array matters. The reader accepts only known schemas, fixed labels, supported statuses and bounded counters. See `test_evidence.py` for a synthetic example. A valid hash cannot prove the data is authentic. The optional prompt includes text from the active tab only and is limited to 16 KiB.
 
 ## Kanıt karşılaştırma / Evidence comparison
 

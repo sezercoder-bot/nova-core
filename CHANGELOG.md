@@ -1,3 +1,16 @@
+# NOVA Core 1.5.0 · 2026-12-20
+
+**Kanıt özeti** ile JSON veya vaka ZIP dosyasını aç. **Kontrol listesi** sekmesinde tamamladığın adımları işaretle. **Markdown kopyala** ile güncel listeyi panoya al. İşaretler yalnızca pencere açıkken korunur.
+
+Liste çevrimdışı oluşturulur. Birden fazla analiz varsa eşleşen analizlerin sayısı gösterilir. Adımlar bir olayın gerçekleştiğini kanıtlamaz. Eşleşme yoksa veri kapsamını kontrol et.
+
+The same reader validates the input before generating a list in the desktop or terminal. Rules use fixed labels and deduplicated reports. They never sum counts across overlapping analyses. The optional model prompt includes only the active tab. Checkmarks copied to the clipboard may remain there after closing the app.
+
+```sh
+nova-desktop --checklist context.json
+nova-desktop --checklist tulpar-vaka.zip > review.md
+```
+
 # NOVA Core 1.4.0 · 2026-12-19
 
 **Kanıt özeti** ekranında JSON bağlamını veya vaka ZIP dosyasını aç. **Öncekiyle kıyasla** her iki biçimi de kabul eder. ZIP içindeki PDF görüntülenmez. Dosyalar diske çıkarılmaz. Yalnızca ayıklanmış özet veya açık farklar sekmesi isteğe bağlı model istemine girer.

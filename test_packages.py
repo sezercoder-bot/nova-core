@@ -42,6 +42,70 @@ class CaseTests(unittest.TestCase):
             self.assertEqual(p.stdout, b"")
         return p.stdout
 
+    def checklist(self, path, valid=True):
+        p = run([BINARY, "--checklist", path], capture_output=True, timeout=6)
+        self.assertEqual(p.returncode, 0 if valid else 1, p.stderr)
+        if not valid:
+            self.assertFalse(p.stdout)
+        return p.stdout.decode()
+
+    def test_checklist_is_scoped_to_validated_counts(self):
+        data = members()
+        pack(self.path, data)
+        steps = self.checklist(self.path)
+        self.assertEqual(steps.count("- [ ] "), 3)
+        self.assertNotIn("hidden-time", steps)
+        self.assertNotIn("a" * 64, steps)
+        self.assertIn("Grup değişikliği (1)", steps)
+        other = self.path.with_suffix(".json")
+        ctx = context()
+        ctx["reports"] *= 2
+        other.write_text(json.dumps(ctx))
+        self.assertEqual(self.checklist(other), steps)
+        ctx["reports"][0]["findings"][0]["count"] = 7
+        other.write_text(json.dumps(ctx))
+        self.checklist(other, False)
+        data["context.json"] = other.read_bytes()
+        pack(self.path, data)
+        self.checklist(self.path, False)
+
+    def test_checklist_handles_overlap_and_no_rules(self):
+        other = self.path.with_suffix(".json")
+        ctx = context()
+        zero = ctx["reports"][0]
+        for field in zero["findings"]:
+            field["count"] = 0
+        fingerprint(zero)
+        other.write_text(json.dumps(ctx))
+        self.assertIn("Kapsam kontrolü", self.checklist(other))
+        ctx["reports"].extend(context()["reports"])
+        other.write_text(json.dumps(ctx))
+        steps = self.checklist(other)
+        self.assertEqual(steps.count("1/2 analiz"), 3)
+        ctx["reports"].reverse()
+        other.write_text(json.dumps(ctx))
+        self.assertEqual(self.checklist(other), steps)
+
+    def test_checklist_status_rules_and_order(self):
+        ctx = context()
+        ctx["reports"] = []
+        for tool, fields in [
+            ("http-headers", [dict(id=name, status="missing") for name in
+                              ("content-security-policy", "strict-transport-security",
+                               "x-content-type-options", "referrer-policy")]),
+            ("integrity", [dict(id="sha256", status="mismatch", expected_sha256="b" * 64)]),
+        ]:
+            scope = "file" if tool == "integrity" else "http_response_header"
+            record = dict(tool=tool, findings=fields, source=dict(sha256="a" * 64, digest_scope=scope))
+            fingerprint(record)
+            ctx["reports"].append(record)
+        other = self.path.with_suffix(".json")
+        other.write_text(json.dumps(ctx))
+        steps = self.checklist(other)
+        self.assertEqual(steps.count("- [ ] "), 5)
+        self.assertLess(steps.index("uyuşmuyor"), steps.index("CSP"))
+        self.assertNotIn("b" * 64, steps)
+
     def test_summary_matches_json_and_comparison(self):
         data = members()
         pack(self.path, data)

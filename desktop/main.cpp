@@ -194,7 +194,7 @@ public:
     auto root = new QVBoxLayout(this);
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(18);
-    auto head = ui::header("NOVA", "Metin atölyesi · 1.4", "N");
+    auto head = ui::header("NOVA", "Metin atölyesi · 1.5", "N");
     auto review = ui::button("Kanıt özeti");
     head->addWidget(review);
     connect(review, &QPushButton::clicked, this, [this] {
@@ -408,10 +408,16 @@ public:
   }
 };
 int main(int argc, char **argv) {
-  if (argc == 3 && std::string_view(argv[1]) == "--review-file") {
+  const bool checklist = argc > 1 && std::string_view(argv[1]) == "--checklist";
+  if (checklist && argc != 3) {
+    std::cerr << "Usage: nova-desktop --checklist FILE" << std::endl;
+    return 2;
+  }
+  if (argc == 3 && (checklist || std::string_view(argv[1]) == "--review-file")) {
     try {
       const auto review = evidence::load(QString::fromLocal8Bit(argv[2]));
-      std::cout << review.summary.toStdString() << std::endl;
+      const auto result = checklist ? evidence::markdown(evidence::checks(review)) : review.summary;
+      std::cout << result.toStdString() << std::endl;
       return 0;
     } catch (const std::invalid_argument &) {
       std::cerr << "Invalid evidence file" << std::endl;
@@ -445,9 +451,9 @@ int main(int argc, char **argv) {
   app.setApplicationName("nova-core");
   app.setDesktopFileName("nova-desktop");
   ui::theme(app);
-  app.setApplicationVersion("1.4.0");
+  app.setApplicationVersion("1.5.0");
   if (app.arguments().contains("--version")) {
-    std::cout << "NOVA Core 1.4.0\n";
+    std::cout << "NOVA Core 1.5.0\n";
     return 0;
   }
   if (app.arguments().value(1) == "--test-package" && app.arguments().size() == 4) {

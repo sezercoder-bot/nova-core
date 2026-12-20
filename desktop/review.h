@@ -1,6 +1,9 @@
 #pragma once
 #include "assistant.h"
-#include "evidence.h"
+#include "checklist.h"
+#include <QClipboard>
+#include <QListWidget>
+#include <QSignalBlocker>
 #include "ui.h"
 #include <QFileDialog>
 #include <QMessageBox>
@@ -40,6 +43,50 @@ inline void reviewEvidence(const evidence::Review &review,
   delta->setAccessibleName("Önceki bağlamla farklar");
   tabs->addTab(delta, "Farklar");
   tabs->setTabEnabled(1, false);
+  auto pane = new QWidget;
+  auto checksLayout = new QVBoxLayout(pane);
+  checksLayout->setContentsMargins(0, 10, 0, 0);
+  auto tools = new QHBoxLayout;
+  auto progress = ui::label("", "color:#94dacf");
+  auto copy = ui::button("Markdown kopyala");
+  tools->addWidget(progress, 1);
+  tools->addWidget(copy);
+  checksLayout->addLayout(tools);
+  const auto steps = evidence::checks(review);
+  auto list = new QListWidget;
+  list->setAccessibleName("İnceleme adımları");
+  list->setStyleSheet("QListWidget::indicator{width:16px;height:16px}"
+                     "QListWidget::indicator:unchecked{border:1px solid #8796ac;"
+                     "border-radius:4px;background:#171c25}");
+  list->setWordWrap(true);
+  list->setTextElideMode(Qt::ElideNone);
+  list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  for (const auto &step : steps) {
+    auto item = new QListWidgetItem(step, list);
+    item->setCheckState(Qt::Unchecked);
+  }
+  checksLayout->addWidget(list);
+  tabs->addTab(pane, "Kontrol listesi");
+  QSet<int> done;
+  auto refresh = [&] {
+    done.clear();
+    for (int i = 0; i < list->count(); ++i)
+      if (list->item(i)->checkState() == Qt::Checked)
+        done.insert(i);
+    progress->setText(QString("%1 / %2 tamamlandı  ·  İşaretler bu oturumda kalır.")
+                      .arg(done.size()).arg(list->count()));
+    copy->setText("Markdown kopyala");
+  };
+  refresh();
+  QObject::connect(list, &QListWidget::itemChanged, &dialog, [&](QListWidgetItem *item) {
+    const QSignalBlocker blocker(list);
+    item->setForeground(QColor(item->checkState() == Qt::Checked ? "#94dacf" : "#e6ebf3"));
+    refresh();
+  });
+  QObject::connect(copy, &QPushButton::clicked, &dialog, [&] {
+    QApplication::clipboard()->setText(evidence::markdown(steps, done));
+    copy->setText("Kopyalandı");
+  });
   layout->addWidget(tabs, 1);
   auto compare = ui::button("Öncekiyle kıyasla");
   auto buttons = new QHBoxLayout;
@@ -58,6 +105,8 @@ inline void reviewEvidence(const evidence::Review &review,
   buttons->addWidget(close);
   layout->addLayout(buttons);
   auto selectedPrompt = [&] {
+    if (tabs->currentWidget() == pane)
+      return evidence::prompt(evidence::markdown(steps, done));
     return evidence::prompt(tabs->currentIndex() == 0 ? review.summary
                                                       : delta->toPlainText());
   };
@@ -94,6 +143,17 @@ inline void reviewEvidence(const evidence::Review &review,
     dialog.show();
     QApplication::processEvents();
     evidence::require(dialog.grab().save(snapshot));
+    tabs->setCurrentWidget(pane);
+    list->item(0)->setCheckState(Qt::Checked);
+    QApplication::processEvents();
+    evidence::require(done.size() == 1 && selectedPrompt().contains("- [x] "));
+    list->item(0)->setCheckState(Qt::Unchecked);
+    evidence::require(done.isEmpty() && !selectedPrompt().contains("- [x] "));
+    list->item(0)->setCheckState(Qt::Checked);
+    QApplication::processEvents();
+    const auto path = qEnvironmentVariable("NOVA_CHECKLIST_SCREENSHOT");
+    if (!path.isEmpty())
+      evidence::require(dialog.grab().save(path));
     return;
   }
   dialog.exec();
