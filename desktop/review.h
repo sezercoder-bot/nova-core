@@ -1,6 +1,7 @@
 #pragma once
 #include "assistant.h"
-#include "checklist.h"
+#include "progress.h"
+#include <QTemporaryDir>
 #include <QClipboard>
 #include <QListWidget>
 #include <QSignalBlocker>
@@ -49,10 +50,17 @@ inline void reviewEvidence(const evidence::Review &review,
   auto tools = new QHBoxLayout;
   auto progress = ui::label("", "color:#94dacf");
   auto copy = ui::button("Markdown kopyala");
+  auto save = ui::button("İlerlemeyi kaydet");
+  auto restore = ui::button("Kaydı aç");
+  save->setToolTip("Ayrı bir .nova-progress dosyasına kaydet. Otomatik kayıt yok.");
+  restore->setToolTip("Bu kanıt ve liste için kaydettiğin işaretleri yükle");
   tools->addWidget(progress, 1);
+  tools->addWidget(restore);
+  tools->addWidget(save);
   tools->addWidget(copy);
   checksLayout->addLayout(tools);
   const auto steps = evidence::checks(review);
+  const auto key = evidence::checklistKey(review, steps);
   auto list = new QListWidget;
   list->setAccessibleName("İnceleme adımları");
   list->setStyleSheet("QListWidget::indicator{width:16px;height:16px}"
@@ -67,14 +75,14 @@ inline void reviewEvidence(const evidence::Review &review,
   }
   checksLayout->addWidget(list);
   tabs->addTab(pane, "Kontrol listesi");
-  QSet<int> done;
+  QSet<int> done, saved;
   auto refresh = [&] {
     done.clear();
     for (int i = 0; i < list->count(); ++i)
       if (list->item(i)->checkState() == Qt::Checked)
         done.insert(i);
-    progress->setText(QString("%1 / %2 tamamlandı  ·  İşaretler bu oturumda kalır.")
-                      .arg(done.size()).arg(list->count()));
+    progress->setText(QString("%1 / %2 tamamlandı%3").arg(done.size()).arg(list->count())
+                      .arg(done == saved ? "" : "  ·  Kaydedilmedi"));
     copy->setText("Markdown kopyala");
   };
   refresh();
@@ -82,6 +90,43 @@ inline void reviewEvidence(const evidence::Review &review,
     const QSignalBlocker blocker(list);
     item->setForeground(QColor(item->checkState() == Qt::Checked ? "#94dacf" : "#e6ebf3"));
     refresh();
+  });
+  auto apply = [&](const QSet<int> &marks) {
+    for (int i = 0; i < list->count(); ++i)
+      list->item(i)->setCheckState(marks.contains(i) ? Qt::Checked : Qt::Unchecked);
+    saved = marks;
+    refresh();
+  };
+  QObject::connect(save, &QPushButton::clicked, &dialog, [&] {
+    QFileDialog picker(&dialog, "İlerlemeyi kaydet", "inceleme.nova-progress", "NOVA (*.nova-progress)");
+    picker.setAcceptMode(QFileDialog::AcceptSave);
+    picker.setDefaultSuffix("nova-progress");
+    if (picker.exec() != QDialog::Accepted || picker.selectedFiles().isEmpty())
+      return;
+    if (!evidence::saveProgress(picker.selectedFiles().first(), key, done)) {
+      QMessageBox::warning(&dialog, "İlerleme", "Yazılabilir bir .nova-progress dosyası seç.");
+      return;
+    }
+    saved = done;
+    refresh();
+    progress->setText(progress->text() + "  ·  Kaydedildi");
+  });
+  QObject::connect(restore, &QPushButton::clicked, &dialog, [&] {
+    const auto path = QFileDialog::getOpenFileName(&dialog, "İlerlemeyi aç", {}, "NOVA (*.nova-progress)");
+    if (path.isEmpty())
+      return;
+    try {
+      const auto marks = evidence::loadProgress(path, key, steps.size());
+      if (done != saved && done != marks &&
+          QMessageBox::question(&dialog, "İlerleme", "Kaydedilmemiş işaretler değişecek. Devam edilsin mi?",
+                                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+        return;
+      apply(marks);
+      progress->setText(progress->text() + "  ·  Yüklendi");
+    } catch (const std::invalid_argument &) {
+      QMessageBox::warning(&dialog, "İlerleme",
+                           "Dosya geçersiz veya başka bir listeye ait. İşaretler korundu.");
+    }
   });
   QObject::connect(copy, &QPushButton::clicked, &dialog, [&] {
     QApplication::clipboard()->setText(evidence::markdown(steps, done));
@@ -147,9 +192,15 @@ inline void reviewEvidence(const evidence::Review &review,
     list->item(0)->setCheckState(Qt::Checked);
     QApplication::processEvents();
     evidence::require(done.size() == 1 && selectedPrompt().contains("- [x] "));
+    QTemporaryDir tmp;
+    evidence::require(tmp.isValid());
+    const auto state = tmp.filePath("test.nova-progress");
+    evidence::require(!evidence::saveProgress(tmp.filePath("context.json"), key, done));
+    evidence::require(evidence::saveProgress(state, key, done));
     list->item(0)->setCheckState(Qt::Unchecked);
     evidence::require(done.isEmpty() && !selectedPrompt().contains("- [x] "));
-    list->item(0)->setCheckState(Qt::Checked);
+    apply(evidence::loadProgress(state, key, steps.size()));
+    evidence::require(done == QSet<int>{0} && saved == done && !selectedPrompt().contains(key));
     QApplication::processEvents();
     const auto path = qEnvironmentVariable("NOVA_CHECKLIST_SCREENSHOT");
     if (!path.isEmpty())

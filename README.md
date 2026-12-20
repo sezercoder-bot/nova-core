@@ -1,10 +1,23 @@
 # NOVA Core
 
-**[v1.5.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
+**[v1.6.0 · Debian 13 · Sürüm notları / Release notes](CHANGELOG.md)**
+
+## İncelemeye devam et / Resume a checklist
+
+**Kanıt özeti → Kontrol listesi** ekranında tamamladığın adımları işaretle ve **İlerlemeyi kaydet** ile ayrı bir `.nova-progress` dosyası oluştur. Yeniden başlattığında aynı JSON bağlamını veya eşdeğer vaka ZIP’ini açıp **Kaydı aç** düğmesini kullan. Otomatik kayıt yoktur. Dosyayı kapatmadan önce değişikliklerini kaydet.
+
+Kayıt, listeye ait bir özet değeri ile tamamlanan adım numaralarını içerir. Dosyayı elle düzenleme. Başka kanıta veya değişmiş adımlara ait kayıt reddedilir. Aynı girdilerden oluşturulan eşdeğer listeler aynı kaydı kullanabilir.
+
+Progress is stored separately from the original evidence. The reader checks the sorted set of evidence IDs and the exact generated checklist. Matching counts alone are insufficient. Loading a file from a different review leaves the current marks intact. The file is unsigned and cannot establish who completed the steps.
+
+```sh
+nova-desktop --checklist context.json --progress inceleme.nova-progress
+nova-desktop --checklist tulpar-vaka.zip --progress inceleme.nova-progress > review.md
+```
 
 ## Kontrol listesi / Review checklist
 
-**Kanıt özeti** ile JSON veya vaka ZIP dosyasını aç. **Kontrol listesi** sekmesinde tamamladığın adımları işaretle. **Markdown kopyala** ile güncel listeyi panoya al. İşaretler yalnızca pencere açıkken korunur.
+**Kanıt özeti** ile JSON veya vaka ZIP dosyasını aç. **Kontrol listesi** sekmesinde tamamladığın adımları işaretle. **Markdown kopyala** ile güncel listeyi panoya al. Kaydetmediğin işaretler pencere kapanınca kaybolur.
 
 Liste çevrimdışı oluşturulur. Birden fazla analiz varsa eşleşen analizlerin sayısı gösterilir. Adımlar bir olayın gerçekleştiğini kanıtlamaz. Eşleşme yoksa veri kapsamını kontrol et.
 
@@ -53,7 +66,7 @@ Menü kısayoluyla kurmak istersen aşağıdaki komutları depo kökünde çalı
 
 ~~~sh
 make deb
-sudo apt install ./dist/nova-desktop_1.5.0_$(dpkg --print-architecture).deb
+sudo apt install ./dist/nova-desktop_1.6.0_$(dpkg --print-architecture).deb
 ~~~
 
 ## Komut satırı / CLI

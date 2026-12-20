@@ -1,3 +1,16 @@
+# NOVA Core 1.6.0 · 2026-12-20
+
+**Kanıt özeti → Kontrol listesi** ekranında tamamladığın adımları işaretle ve **İlerlemeyi kaydet** ile ayrı bir `.nova-progress` dosyası oluştur. Yeniden başlattığında aynı JSON bağlamını veya eşdeğer vaka ZIP’ini açıp **Kaydı aç** düğmesini kullan. Otomatik kayıt yoktur. Dosyayı kapatmadan önce değişikliklerini kaydet.
+
+Kayıt, listeye ait bir özet değeri ile tamamlanan adım numaralarını içerir. Dosyayı elle düzenleme. Başka kanıta veya değişmiş adımlara ait kayıt reddedilir. Aynı girdilerden oluşturulan eşdeğer listeler aynı kaydı kullanabilir.
+
+Progress is stored separately from the original evidence. The reader checks the sorted set of evidence IDs and the exact generated checklist. Matching counts alone are insufficient. Loading a file from a different review leaves the current marks intact. The file is unsigned and cannot establish who completed the steps.
+
+```sh
+nova-desktop --checklist context.json --progress inceleme.nova-progress
+nova-desktop --checklist tulpar-vaka.zip --progress inceleme.nova-progress > review.md
+```
+
 # NOVA Core 1.5.0 · 2026-12-20
 
 **Kanıt özeti** ile JSON veya vaka ZIP dosyasını aç. **Kontrol listesi** sekmesinde tamamladığın adımları işaretle. **Markdown kopyala** ile güncel listeyi panoya al. İşaretler yalnızca pencere açıkken korunur.

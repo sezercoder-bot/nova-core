@@ -194,7 +194,7 @@ public:
     auto root = new QVBoxLayout(this);
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(18);
-    auto head = ui::header("NOVA", "Metin atölyesi · 1.5", "N");
+    auto head = ui::header("NOVA", "Metin atölyesi · 1.6", "N");
     auto review = ui::button("Kanıt özeti");
     head->addWidget(review);
     connect(review, &QPushButton::clicked, this, [this] {
@@ -409,18 +409,27 @@ public:
 };
 int main(int argc, char **argv) {
   const bool checklist = argc > 1 && std::string_view(argv[1]) == "--checklist";
-  if (checklist && argc != 3) {
-    std::cerr << "Usage: nova-desktop --checklist FILE" << std::endl;
+  const bool resume = checklist && argc == 5 && std::string_view(argv[3]) == "--progress";
+  if (checklist && argc != 3 && !resume) {
+    std::cerr << "Usage: nova-desktop --checklist FILE [--progress FILE]" << std::endl;
     return 2;
   }
-  if (argc == 3 && (checklist || std::string_view(argv[1]) == "--review-file")) {
+  if (checklist || (argc == 3 && std::string_view(argv[1]) == "--review-file")) {
     try {
       const auto review = evidence::load(QString::fromLocal8Bit(argv[2]));
-      const auto result = checklist ? evidence::markdown(evidence::checks(review)) : review.summary;
+      QString result = review.summary;
+      if (checklist) {
+        const auto steps = evidence::checks(review);
+        QSet<int> done;
+        if (resume)
+          done = evidence::loadProgress(QString::fromLocal8Bit(argv[4]),
+                                        evidence::checklistKey(review, steps), steps.size());
+        result = evidence::markdown(steps, done);
+      }
       std::cout << result.toStdString() << std::endl;
       return 0;
     } catch (const std::invalid_argument &) {
-      std::cerr << "Invalid evidence file" << std::endl;
+      std::cerr << (resume ? "Invalid evidence or progress file" : "Invalid evidence file") << std::endl;
       return 1;
     }
   }
@@ -451,9 +460,9 @@ int main(int argc, char **argv) {
   app.setApplicationName("nova-core");
   app.setDesktopFileName("nova-desktop");
   ui::theme(app);
-  app.setApplicationVersion("1.5.0");
+  app.setApplicationVersion("1.6.0");
   if (app.arguments().contains("--version")) {
-    std::cout << "NOVA Core 1.5.0\n";
+    std::cout << "NOVA Core 1.6.0\n";
     return 0;
   }
   if (app.arguments().value(1) == "--test-package" && app.arguments().size() == 4) {
