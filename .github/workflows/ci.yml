@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config qt6-base-dev libsqlite3-dev libzip-dev
+
+      - name: Build native and Python targets
+        run: make all
+
+      - name: Run native and Python tests
+        run: |
+          QT_QPA_PLATFORM=offscreen build/nova-desktop --test
+          python3 -m unittest discover -v
+          python3 desktop/test_ollama.py
