@@ -64,13 +64,13 @@ def ask(model, prompt, budget=256):
     return cleaned
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--list", action="store_true")
     mode.add_argument("--model")
     parser.add_argument("--tokens", type=int, default=256)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         if args.list:
             print(*models(), sep="\n")
@@ -84,3 +84,7 @@ if __name__ == "__main__":
         parser.exit(5, "Cannot reach local service\n")
     except (ValueError, RecursionError):
         parser.exit(6, "Invalid input or local response\n")
+
+
+if __name__ == "__main__":
+    main()

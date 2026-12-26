@@ -118,3 +118,19 @@ class ReviewTests(unittest.TestCase):
         b['reports'].append(extra)
         self.assertIn('eşleşme belirsiz', self.compare(a, b))
         self.assertIn('Kaynak özeti değişti', self.compare(a, dict(b, reports=[extra])))
+
+    def test_missing_evidence_and_empty_stdin(self):
+        from tempfile import TemporaryDirectory
+        self.review(b'')
+        with TemporaryDirectory() as folder:
+            valid = Path(folder) / 'valid.json'
+            missing = Path(folder) / 'missing.json'
+            valid.write_text(json.dumps(context()))
+            for args in (
+                ['--review-file', missing],
+                ['--compare-contexts', missing, valid],
+                ['--compare-contexts', valid, missing],
+            ):
+                proc = subprocess.run([BINARY, *args], capture_output=True, timeout=5)
+                self.assertEqual(proc.returncode, 1)
+                self.assertEqual(proc.stdout, b'')
