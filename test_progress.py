@@ -72,3 +72,44 @@ class ProgressTests(unittest.TestCase):
             self.resume(self.file, False)
         self.progress.write_bytes(encode(self.key, []))
         self.assertEqual(self.resume(self.file).count("- [x] "), 0)
+
+    def test_corrupt_and_missing_progress_or_evidence(self):
+        corrupt_payloads = [
+            b'{"schema_version":1',
+            b"\xff\xfe\xfd",
+            b"[]",
+            b"123",
+            json.dumps({"checklist_id": self.key, "done": [1], "schema_version": 2}).encode() + b"\n",
+            json.dumps({"checklist_id": "0" * 64, "done": [1], "schema_version": 1}).encode() + b"\n",
+            json.dumps({"checklist_id": self.key, "schema_version": 1}).encode() + b"\n",
+            json.dumps({"checklist_id": self.key, "done": [1], "schema_version": 1, "extra": 1}).encode() + b"\n",
+        ]
+        for payload in corrupt_payloads:
+            self.progress.write_bytes(payload)
+            self.resume(self.file, False)
+
+        missing_progress = self.file.with_name("missing.nova-progress")
+        proc = subprocess.run(
+            [BINARY, "--checklist", self.file, "--progress", missing_progress],
+            capture_output=True, timeout=6,
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(proc.stdout, b"")
+
+        missing_evidence = self.file.with_name("missing.json")
+        for args in ([missing_evidence], [missing_evidence, "--progress", self.progress]):
+            proc = subprocess.run(
+                [BINARY, "--checklist", *args],
+                capture_output=True, timeout=6,
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(proc.stdout, b"")
+
+        for bad_args in (
+            ["--checklist"],
+            ["--checklist", self.file, "extra"],
+            ["--checklist", self.file, "--bad", self.progress],
+        ):
+            proc = subprocess.run([BINARY, *bad_args], capture_output=True, timeout=6)
+            self.assertEqual(proc.returncode, 2)
+            self.assertEqual(proc.stdout, b"")

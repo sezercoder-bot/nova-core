@@ -1,5 +1,6 @@
 """Route a local text task to the C++ core and remember successful results."""
 import argparse
+from contextlib import closing
 import os
 import re
 from pathlib import Path
@@ -63,16 +64,17 @@ def main():
             if args.private:
                 print(output)
                 return
-        with sqlite3.connect(args.db) as db:
-            db.execute("CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, module TEXT, result TEXT)")
-            if args.command == "history":
-                query = ("SELECT id,module,result FROM tasks WHERE instr(result, ?) > 0 "
-                         "ORDER BY id DESC LIMIT ?")
-                for row in db.execute(query, (args.find or "", args.limit or 10)):
-                    print(*row)
-            else:
-                db.execute("INSERT INTO tasks(module,result) VALUES (?,?)", (args.command, output))
-                print(output)
+        with closing(sqlite3.connect(args.db)) as conn:
+            with conn:
+                conn.execute("CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, module TEXT, result TEXT)")
+                if args.command == "history":
+                    query = ("SELECT id,module,result FROM tasks WHERE instr(result, ?) > 0 "
+                             "ORDER BY id DESC LIMIT ?")
+                    for row in conn.execute(query, (args.find or "", args.limit or 10)):
+                        print(*row)
+                else:
+                    conn.execute("INSERT INTO tasks(module,result) VALUES (?,?)", (args.command, output))
+                    print(output)
     except (OSError, ValueError, subprocess.SubprocessError, sqlite3.Error) as error:
         parser.error(str(error))
 
